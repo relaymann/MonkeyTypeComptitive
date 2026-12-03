@@ -11,10 +11,12 @@ A competitive typing arena inspired by Monkeytype, with solo practice and a sepa
 - JWT-authenticated Socket.IO connections
 - Live 1v1 and race matchmaking
 - Server-calculated typing progress and match results
-- PostgreSQL persistence for players and completed matches
-- Leaderboard API based on completed online match averages
+- PostgreSQL persistence for players, ratings, and completed matches
+- Separate ranked and casual queues
+- Persistent Elo-style rating changes after ranked matches
+- Global leaderboard ordered by competitive rating
 
-Ranked rating/Elo, season progression, reconnect recovery, and production anti-cheat are not implemented yet. Online matchmaking requires the backend and PostgreSQL to be running; it is not simulated.
+Season progression, reconnect recovery, email verification, rate limiting, and production anti-cheat are not implemented yet. Online matchmaking requires the backend and PostgreSQL to be running; it is not simulated.
 
 ## Requirements
 
