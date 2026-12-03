@@ -82,7 +82,7 @@ export function attachMatchmaking(io, pool) {
       })
     }
 
-    room.timer = setTimeout(() => finishRoom(room, io, pool), MAX_MATCH_MS)
+    room.timer = setTimeout(() => finishRoom(room, io, pool).catch(error => console.error('Match finalization failed:', error)), MAX_MATCH_MS)
     setTimeout(() => {
       if (room.finished) return
       room.startedAt = Date.now()
@@ -168,6 +168,9 @@ export function attachMatchmaking(io, pool) {
       if (player.finishedAt) return
 
       const typed = typeof payload?.typed === 'string' ? payload.typed : ''
+      const elapsedSeconds = Math.max((Date.now() - room.startedAt) / 1000, 0)
+      const maximumPlausibleCharacters = Math.ceil(elapsedSeconds * 35) + 4
+      if (typed.length > maximumPlausibleCharacters) return
       player.progress = scoreProgress(room.text, typed, room.startedAt)
       if (player.progress.typedLength >= room.text.length) player.finishedAt = Date.now()
 
