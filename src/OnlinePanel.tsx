@@ -145,7 +145,7 @@ export default function OnlinePanel() {
         <button type="button" className={mode === 'race' ? 'active' : ''} onClick={() => setMode('race')}>Live race</button>
       </div>
       <p>{mode === 'duel' ? 'Find one opponent for a head-to-head match.' : 'Race other players in a shared typing lobby.'}</p>
-      {status === 'searching' ? <button className="online-primary" onClick={leave}>Leave matchmaking queue</button> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline'}>{status === 'playing' ? 'Match in progress' : 'Find a match'}</button>}
+      {status === 'searching' ? <button className="online-primary" onClick={leave}>Leave matchmaking queue</button> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline' || status === 'playing' || status === 'matched'}>{status === 'playing' || status === 'matched' ? 'Match in progress' : 'Find a match'}</button>}
     </div>
 
     {match && <div className="online-match">
