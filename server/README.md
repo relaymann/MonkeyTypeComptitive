@@ -45,4 +45,4 @@ Server to client:
 - `race:player-left`
 - `match:ended` with persisted standings
 
-The server calculates scores from the passage and elapsed server time; it does not trust client-supplied WPM. Queue state is currently in memory, so use a single server instance until a shared queue adapter is added. Ranked rating/Elo changes, reconnect recovery, rate limiting, email verification, and production anti-cheat are not implemented yet.
+The server calculates scores from the passage and elapsed server time; it does not trust client-supplied WPM. Ranked and casual queues are separated. Ranked matches update a persistent 1000-starting rating using an Elo-style calculation; casual matches do not change rating. Queue state is currently in memory, so use a single server instance until a shared queue adapter is added. Reconnect recovery, rate limiting, email verification, and production anti-cheat are not implemented yet. A basic typing-burst ceiling is applied server-side.
