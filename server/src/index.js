@@ -38,7 +38,7 @@ app.get('/api/auth/me', async (req, res, next) => {
     if (!token) return res.status(401).json({ error: 'Authentication required.' })
     let identity
     try { identity = verifyToken(token) } catch { return res.status(401).json({ error: 'Session expired.' }) }
-    const result = await pool.query('SELECT id, username, email FROM players WHERE id = $1', [identity.sub])
+    const result = await pool.query('SELECT id, username, email, rating FROM players WHERE id = $1', [identity.sub])
     if (!result.rows[0]) return res.status(401).json({ error: 'Account not found.' })
     return res.json({ player: result.rows[0] })
   } catch (error) {
