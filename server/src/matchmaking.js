@@ -6,7 +6,7 @@ const passages = [
   'Every match is a new opportunity to improve. Read ahead, trust your muscle memory, and keep moving when a sentence gets difficult.'
 ]
 
-const queues = { race: [], duel: [] }
+const queues = { race: { ranked: [], casual: [] }, duel: { ranked: [], casual: [] } }
 const rooms = new Map()
 const MAX_MATCH_MS = 90_000
 
@@ -35,11 +35,13 @@ function scoreProgress(text, typed, startedAt) {
 export function attachMatchmaking(io, pool) {
   function removeFromQueues(socketId) {
     for (const mode of Object.keys(queues)) {
-      queues[mode] = queues[mode].filter(entry => entry.socketId !== socketId)
+      for (const type of ['ranked', 'casual']) {
+        queues[mode][type] = queues[mode][type].filter(entry => entry.socketId !== socketId)
+      }
     }
   }
 
-  async function createRoom(mode, entries) {
+  async function createRoom(mode, entries, ranked) {
     const id = randomUUID()
     const text = passage()
     const room = {
@@ -62,23 +64,28 @@ export function attachMatchmaking(io, pool) {
       })
     }
 
+    const ratingResult = await pool.query('SELECT id, rating FROM players WHERE id = ANY($1::uuid[])', [entries.map(entry => entry.playerId)])
+    const ratings = new Map(ratingResult.rows.map(row => [row.id, Number(row.rating)]))
+    for (const player of room.players.values()) player.rating = ratings.get(player.playerId) ?? 1000
+
     const dbMatch = await pool.query(
-      'INSERT INTO matches (mode, prompt, status) VALUES ($1, $2, $3) RETURNING id',
-      [mode, text, 'active']
+      'INSERT INTO matches (mode, prompt, status, ranked) VALUES ($1, $2, $3, $4) RETURNING id',
+      [mode, text, 'active', ranked]
     )
     room.id = dbMatch.rows[0].id
     rooms.set(room.id, room)
 
     for (const player of room.players.values()) {
       await pool.query(
-        'INSERT INTO match_players (match_id, player_id) VALUES ($1, $2)',
-        [room.id, player.playerId]
+        'INSERT INTO match_players (match_id, player_id, rating_before) VALUES ($1, $2, $3)',
+        [room.id, player.playerId, player.rating]
       )
       io.to(player.socketId).emit('match:found', {
         matchId: room.id,
         mode,
+        ranked,
         prompt: text,
-        players: [...room.players.values()].map(item => ({ username: item.username }))
+        players: [...room.players.values()].map(item => ({ username: item.username, rating: item.rating }))
       })
     }
 
@@ -102,11 +109,35 @@ export function attachMatchmaking(io, pool) {
       return b.progress.progress - a.progress.progress || b.progress.wpm - a.progress.wpm
     })
 
+    const ratingDeltas = new Map()
+    for (let index = 0; index < standings.length; index += 1) {
+      const player = standings[index]
+      let delta = 0
+      if (room.ranked && standings.length > 1) {
+        let expectedTotal = 0
+        let actualTotal = 0
+        let opponents = 0
+        for (let otherIndex = 0; otherIndex < standings.length; otherIndex += 1) {
+          if (otherIndex === index) continue
+          const opponent = standings[otherIndex]
+          expectedTotal += 1 / (1 + Math.pow(10, (opponent.rating - player.rating) / 400))
+          actualTotal += index < otherIndex ? 1 : index === otherIndex ? 0.5 : 0
+          opponents += 1
+        }
+        delta = Math.round(32 * ((actualTotal / opponents) - (expectedTotal / opponents)))
+      }
+      ratingDeltas.set(player.playerId, delta)
+    }
+
     for (let i = 0; i < standings.length; i += 1) {
       const player = standings[i]
+      const delta = ratingDeltas.get(player.playerId) || 0
+      if (room.ranked) {
+        await db.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
+      }
       await db.query(
-        'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5 WHERE match_id = $6 AND player_id = $7',
-        [player.progress.wpm, player.progress.accuracy, player.progress.errors, i + 1, player.finishedAt ? new Date(player.finishedAt) : null, room.id, player.playerId]
+        'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5, rating_before = $6, rating_delta = $7 WHERE match_id = $8 AND player_id = $9',
+        [player.progress.wpm, player.progress.accuracy, player.progress.errors, i + 1, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, room.id, player.playerId]
       )
     }
     await db.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
@@ -116,7 +147,9 @@ export function attachMatchmaking(io, pool) {
       wpm: player.progress.wpm,
       accuracy: player.progress.accuracy,
       errors: player.progress.errors,
-      placement: index + 1
+      placement: index + 1,
+      rating: player.rating + (ratingDeltas.get(player.playerId) || 0),
+      ratingDelta: ratingDeltas.get(player.playerId) || 0
     }))
     ioRef.to(room.id).emit('match:ended', { matchId: room.id, results: result })
     rooms.delete(room.id)
@@ -132,19 +165,20 @@ export function attachMatchmaking(io, pool) {
         return
       }
       removeFromQueues(socket.id)
-      const queue = queues[mode]
+      const ranked = payload?.ranked === true
+      const queue = queues[mode][ranked ? 'ranked' : 'casual']
       if (queue.some(entry => entry.playerId === identity.sub)) {
         socket.emit('queue:error', { error: 'You are already queued.' })
         return
       }
       queue.push({ socketId: socket.id, playerId: identity.sub, username: identity.username })
-      socket.emit('queue:joined', { mode, position: queue.length })
+      socket.emit('queue:joined', { mode, ranked, position: queue.length })
 
       const required = 2
       if (queue.length >= required) {
         const selected = queue.splice(0, mode === 'duel' ? 2 : Math.min(queue.length, 8))
         try {
-          await createRoom(mode, selected)
+          await createRoom(mode, selected, ranked)
           for (const entry of selected) {
             const target = io.sockets.sockets.get(entry.socketId)
             if (target) target.join([...rooms.values()].find(room => [...room.players.keys()].includes(entry.socketId))?.id)
