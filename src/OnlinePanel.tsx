@@ -21,6 +21,7 @@ export default function OnlinePanel() {
   const [typed, setTyped] = useState('')
   const [opponents, setOpponents] = useState<Record<string, any>>({})
   const [results, setResults] = useState<MatchResult[]>([])
+  const [matchStartedAt, setMatchStartedAt] = useState(0)
   const [leaderboard, setLeaderboard] = useState<any[]>([])
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export default function OnlinePanel() {
       setOpponents({})
       setStatus('matched')
     })
-    connection.on('match:started', () => setStatus('playing'))
+    connection.on('match:started', (data: any) => { setMatchStartedAt(data.startedAt || Date.now()); setStatus('playing') })
     connection.on('race:player-progress', (data: any) => setOpponents(current => ({ ...current, [data.username]: data })))
     connection.on('race:player-left', (data: any) => setOpponents(current => ({ ...current, [data.username]: { left: true } })))
     connection.on('match:ended', (data: any) => { setResults(data.results || []); setStatus('finished') })
@@ -114,7 +115,8 @@ export default function OnlinePanel() {
   }
 
   const correct = match ? typed.split('').filter((char, index) => char === match.prompt[index]).length : 0
-  const wpm = typed.length ? Math.round(correct / 5) : 0
+  const elapsedMinutes = matchStartedAt ? Math.max((Date.now() - matchStartedAt) / 60000, 1 / 60) : 1 / 60
+  const wpm = typed.length ? Math.round((correct / 5) / elapsedMinutes) : 0
 
   return <section className="online-panel">
     <div className="online-heading">
