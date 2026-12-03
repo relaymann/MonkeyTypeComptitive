@@ -19,7 +19,6 @@ export default function App() {
   const [started, setStarted] = useState(false)
   const [remaining, setRemaining] = useState(30)
   const [finished, setFinished] = useState(false)
-  const [ranked, setRanked] = useState(true)
 
   const target = useMemo(() => (passages[passageIndex] + ' ').repeat(4).trim(), [passageIndex])
   const correct = typed.split('').filter((char, index) => char === target[index]).length
@@ -96,7 +95,7 @@ export default function App() {
         <section className="content-grid">
           <div className="typing-card">
             <div className="card-heading"><div><small>{mode === 'practice' ? 'THE PRACTICE ROOM' : mode === 'race' ? 'LIVE RACE' : 'DUEL ARENA'}</small><h2>{mode === 'practice' ? 'Ready, set, type.' : mode === 'race' ? 'Race lobby' : 'Head-to-head'}</h2></div><div className="controls"><div className="durations">{([15, 30, 60] as Duration[]).map(value => <button key={value} className={duration === value ? 'chosen' : ''} onClick={() => {setDuration(value);setRemaining(value);reset()}}>{value}s</button>)}</div><button className="icon-button" onClick={() => reset(true)} aria-label="New passage"><RotateCcw size={16}/></button></div></div>
-            <div className="settings"><span>QUEUE</span><button onClick={() => setRanked(value => !value)}>{ranked ? 'Ranked' : 'Casual'}⌄</button><span>LANGUAGE</span><b>English</b><span>DIFFICULTY</span><b>Standard</b></div>
+            <div className="settings"><span>QUEUE</span><b>Choose in online panel</b><span>LANGUAGE</span><b>English</b><span>DIFFICULTY</span><b>Standard</b></div>
             {mode !== 'practice' && <div className="backend-note"><Users size={16}/> Real matchmaking is available in the Online Competition panel below. Sign in there to join a live queue.</div>}
             <div className="typing-area">
               <div className="metrics"><span><Timer size={15}/>{remaining}s</span><span>{wpm} WPM</span><span>{accuracy}% ACC</span><span>{errors} ERR</span></div>
