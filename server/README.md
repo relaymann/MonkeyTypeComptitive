@@ -31,7 +31,7 @@ Successful authentication returns a bearer token and public player profile. Pass
 Connect to the server with Socket.IO and pass the JWT as `auth: { token }`.
 
 Client to server:
-- `queue:join` with `{ "mode": "race" | "duel" }`
+- `queue:join` with `{ "mode": "race" | "duel", "ranked": true | false }`
 - `queue:leave`
 - `race:progress` with `{ "typed": "the complete text typed so far" }`
 
@@ -39,10 +39,10 @@ Server to client:
 - `queue:joined`
 - `queue:left`
 - `queue:error`
-- `match:found` with match id, prompt, mode, and players
+- `match:found` with match id, prompt, mode, ranked flag, and players
 - `match:started` after the server countdown
 - `race:player-progress` with server-calculated WPM, accuracy, errors, and progress
 - `race:player-left`
-- `match:ended` with persisted standings
+- `match:ended` with persisted standings and rating changes
 
 The server calculates scores from the passage and elapsed server time; it does not trust client-supplied WPM. Ranked and casual queues are separated. Ranked matches update a persistent 1000-starting rating using an Elo-style calculation; casual matches do not change rating. Queue state is currently in memory, so use a single server instance until a shared queue adapter is added. Reconnect recovery, rate limiting, email verification, and production anti-cheat are not implemented yet. A basic typing-burst ceiling is applied server-side.
