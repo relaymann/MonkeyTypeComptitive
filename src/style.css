@@ -41,3 +41,7 @@
 .online-leaderboard>p{padding:10px 0}
 .profile-action{display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--line);color:#aab19f;border-radius:5px;padding:6px 8px;font-size:9px}
 @media(max-width:620px){.online-panel{padding:14px}.online-auth{grid-template-columns:1fr}.online-auth input,.online-auth .online-primary{grid-column:1/-1}.online-heading{flex-direction:column}.online-queue{align-items:flex-start}.online-queue p{flex-basis:100%}.online-match-stats{flex-direction:column}}
+
+.ranked-toggle{display:flex;align-items:center;gap:8px;color:#d3dac9;font-size:9px}
+.ranked-toggle input{accent-color:#c3dc83;width:13px;height:13px}
+.ranked-toggle span{color:#858e7c;font:8px 'DM Mono'}
