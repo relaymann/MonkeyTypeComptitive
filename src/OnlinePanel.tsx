@@ -1,0 +1,160 @@
+import { FormEvent, useEffect, useState } from 'react'
+import { io, Socket } from 'socket.io-client'
+
+const SERVER_URL = (import.meta as any).env?.VITE_SERVER_URL || 'http://localhost:3001'
+
+type Player = { id: string; username: string; email: string }
+type MatchResult = { username: string; wpm: number; accuracy: number; placement: number }
+
+export default function OnlinePanel() {
+  const [token, setToken] = useState(() => localStorage.getItem('mtc_token') || '')
+  const [player, setPlayer] = useState<Player | null>(null)
+  const [socket, setSocket] = useState<Socket | null>(null)
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
+  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [mode, setMode] = useState<'race' | 'duel'>('duel')
+  const [status, setStatus] = useState('disconnected')
+  const [match, setMatch] = useState<any>(null)
+  const [typed, setTyped] = useState('')
+  const [opponents, setOpponents] = useState<Record<string, any>>({})
+  const [results, setResults] = useState<MatchResult[]>([])
+  const [leaderboard, setLeaderboard] = useState<any[]>([])
+
+  useEffect(() => {
+    if (!token) return
+    const connection = io(SERVER_URL, { auth: { token } })
+    setSocket(connection)
+    connection.on('connect', () => setStatus('connected'))
+    connection.on('connect_error', () => setStatus('offline'))
+    connection.on('queue:joined', () => setStatus('searching'))
+    connection.on('queue:left', () => setStatus('connected'))
+    connection.on('queue:error', (data: any) => { setStatus('error'); setAuthError(data.error || 'Queue error') })
+    connection.on('match:found', (data: any) => {
+      setMatch(data)
+      setTyped('')
+      setResults([])
+      setOpponents({})
+      setStatus('matched')
+    })
+    connection.on('match:started', () => setStatus('playing'))
+    connection.on('race:player-progress', (data: any) => setOpponents(current => ({ ...current, [data.username]: data })))
+    connection.on('race:player-left', (data: any) => setOpponents(current => ({ ...current, [data.username]: { left: true } })))
+    connection.on('match:ended', (data: any) => { setResults(data.results || []); setStatus('finished') })
+    return () => { connection.disconnect(); setSocket(null) }
+  }, [token])
+
+  useEffect(() => {
+    fetch(SERVER_URL + '/api/leaderboard')
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(data => setLeaderboard(data.players || []))
+      .catch(() => setLeaderboard([]))
+  }, [status])
+
+  async function authenticate(event: FormEvent) {
+    event.preventDefault()
+    setAuthError('')
+    const route = authMode === 'register' ? '/api/auth/register' : '/api/auth/login'
+    const body = authMode === 'register' ? { username, email, password } : { email, password }
+    try {
+      const response = await fetch(SERVER_URL + route, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Authentication failed.')
+      localStorage.setItem('mtc_token', data.token)
+      setPlayer(data.player)
+      setToken(data.token)
+      setPassword('')
+    } catch (error: any) {
+      setAuthError(error.message || 'Could not reach the server.')
+    }
+  }
+
+  function queue() {
+    if (!token) { setAuthError('Sign in or create an account first.'); return }
+    if (!socket?.connected) { setStatus('offline'); return }
+    setAuthError('')
+    setMatch(null)
+    setResults([])
+    setTyped('')
+    socket.emit('queue:join', { mode })
+  }
+
+  function leave() {
+    socket?.emit('queue:leave')
+    setMatch(null)
+    setTyped('')
+    setStatus('connected')
+  }
+
+  function updateTyped(value: string) {
+    if (!match || status !== 'playing') return
+    const next = value.slice(0, match.prompt.length)
+    setTyped(next)
+    socket?.emit('race:progress', { typed: next })
+  }
+
+  function signOut() {
+    socket?.disconnect()
+    localStorage.removeItem('mtc_token')
+    setToken('')
+    setPlayer(null)
+    setMatch(null)
+    setResults([])
+    setStatus('disconnected')
+  }
+
+  const correct = match ? typed.split('').filter((char, index) => char === match.prompt[index]).length : 0
+  const wpm = typed.length ? Math.round(correct / 5) : 0
+
+  return <section className="online-panel">
+    <div className="online-heading">
+      <div><small>ONLINE COMPETITION</small><h2>Play against real people.</h2><p>Accounts and matchmaking connect to the Node.js server.</p></div>
+      <span className={'connection-state ' + status}>{status}</span>
+    </div>
+
+    {!player ? <form className="online-auth" onSubmit={authenticate}>
+      <div className="online-tabs">
+        <button type="button" className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setAuthError('') }}>Sign in</button>
+        <button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setAuthError('') }}>Create account</button>
+      </div>
+      {authMode === 'register' && <input required minLength={3} maxLength={20} placeholder="Username (3–20 letters, numbers or _)" value={username} onChange={event => setUsername(event.target.value)} />}
+      <input required type="email" placeholder="Email" value={email} onChange={event => setEmail(event.target.value)} />
+      <input required type="password" minLength={authMode === 'register' ? 8 : 1} placeholder="Password" value={password} onChange={event => setPassword(event.target.value)} />
+      <button className="online-primary" type="submit">{authMode === 'login' ? 'Sign in' : 'Create account'}</button>
+      {authError && <p className="online-error">{authError}</p>}
+    </form> : <div className="online-account">
+      <div><small>SIGNED IN AS</small><strong>{player.username}</strong></div>
+      <button onClick={signOut}>Sign out</button>
+    </div>}
+
+    <div className="online-queue">
+      <div className="online-tabs">
+        <button type="button" className={mode === 'duel' ? 'active' : ''} onClick={() => setMode('duel')}>1v1 duel</button>
+        <button type="button" className={mode === 'race' ? 'active' : ''} onClick={() => setMode('race')}>Live race</button>
+      </div>
+      <p>{mode === 'duel' ? 'Find one opponent for a head-to-head match.' : 'Race other players in a shared typing lobby.'}</p>
+      {status === 'searching' ? <button className="online-primary" onClick={leave}>Leave matchmaking queue</button> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline'}>{status === 'playing' ? 'Match in progress' : 'Find a match'}</button>}
+    </div>
+
+    {match && <div className="online-match">
+      <div className="online-match-head"><strong>{match.mode === 'duel' ? '1v1 DUEL' : 'LIVE RACE'}</strong><span>{status === 'matched' ? 'Starting soon…' : status}</span></div>
+      <div className="online-prompt">{match.prompt}</div>
+      {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} placeholder="Type the passage here…" spellCheck={false} />}
+      <div className="online-match-stats"><span>Your speed: {wpm} estimated WPM</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
+      {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}</b><span>{data.left ? 'Disconnected' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
+      {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>#{result.placement} {result.username}</b><span>{result.wpm} WPM · {result.accuracy}% accuracy</span></div>)}
+    </div>}
+
+    <div className="online-leaderboard">
+      <div className="online-match-head"><strong>SERVER LEADERBOARD</strong><span>Average match WPM</span></div>
+      {leaderboard.length ? leaderboard.slice(0, 5).map((entry, index) => <div className="online-opponent" key={entry.username}><b>#{index + 1} {entry.username}</b><span>{entry.average_wpm} WPM · {entry.matches_played} matches</span></div>) : <p>No completed online matches yet.</p>}
+    </div>
+    {authError && player && <p className="online-error">{authError}</p>}
+  </section>
+}
