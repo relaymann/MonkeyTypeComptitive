@@ -50,14 +50,15 @@ app.get('/api/leaderboard', async (_req, res, next) => {
   try {
     const result = await pool.query(`
       SELECT p.username,
+             p.rating,
              COALESCE(ROUND(AVG(mp.wpm))::int, 0) AS average_wpm,
              COUNT(*)::int AS matches_played,
              COALESCE(ROUND(AVG(mp.accuracy), 2), 0) AS accuracy
       FROM players p
       JOIN match_players mp ON mp.player_id = p.id
       JOIN matches m ON m.id = mp.match_id AND m.status = 'completed'
-      GROUP BY p.id, p.username
-      ORDER BY average_wpm DESC, accuracy DESC
+      GROUP BY p.id, p.username, p.rating
+      ORDER BY p.rating DESC, average_wpm DESC, accuracy DESC
       LIMIT 50
     `)
     res.json({ players: result.rows })
