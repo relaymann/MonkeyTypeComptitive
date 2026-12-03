@@ -80,9 +80,9 @@ export default function App() {
         </section>
 
         <section className="stats">
-          <div><Zap/><strong>72 <small>WPM</small></strong><span>PERSONAL BEST</span></div>
-          <div><Target/><strong>98.4<small>%</small></strong><span>BEST ACCURACY</span></div>
-          <div><Activity/><strong>4 <small>days</small></strong><span>DAILY STREAK</span></div>
+          <div><Zap/><strong>— <small>WPM</small></strong><span>PERSONAL BEST</span></div>
+          <div><Target/><strong>—<small>%</small></strong><span>BEST ACCURACY</span></div>
+          <div><Activity/><strong>0 <small>days</small></strong><span>DAILY STREAK</span></div>
           <div><Medal/><strong>Unranked</strong><span>COMPETITIVE RANK</span></div>
         </section>
 
@@ -115,7 +115,7 @@ export default function App() {
           </aside>
         </section>
 
-        <section className="leaderboard" id="leaderboard"><div className="section-title"><div><small>THE GLOBAL ARENA</small><h2>Top typists</h2></div><span>Preview data</span></div><div className="leader-head"><span>RANK</span><span>PLAYER</span><span>RATING</span><span>PEAK WPM</span><span>WIN RATE</span></div>{[['01','keymaster','2,840','168','91%'],['02','typeghost','2,765','159','87%'],['03','rapidrabbit','2,691','154','84%'],['04','syntaxx','2,612','149','82%']].map((row,index) => <div className="leader-row" key={row[1]}><span>#{row[0]}</span><b>{row[1]}</b><strong>{row[2]}</strong><span>{row[3]} WPM</span><span>{row[4]}</span></div>)}</section>
+        <section className="leaderboard" id="leaderboard"><div className="section-title"><div><small>THE GLOBAL ARENA</small><h2>Top typists</h2></div><span>Live data below</span></div><div className="leader-row"><b>Online leaderboard is loaded from completed server matches.</b></div></section>
         <p className="prototype-note">Solo practice is local. Online accounts, matchmaking and match results are handled by the separate server panel below.</p>
         <OnlinePanel />
       </main>
