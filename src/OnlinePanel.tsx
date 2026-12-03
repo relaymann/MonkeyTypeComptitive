@@ -3,7 +3,7 @@ import { io, Socket } from 'socket.io-client'
 
 const SERVER_URL = (import.meta as any).env?.VITE_SERVER_URL || 'http://localhost:3001'
 
-type Player = { id: string; username: string; email: string }
+type Player = { id: string; username: string; email: string; rating?: number }
 type MatchResult = { username: string; wpm: number; accuracy: number; placement: number; rating?: number; ratingDelta?: number }
 
 export default function OnlinePanel() {
@@ -136,7 +136,7 @@ export default function OnlinePanel() {
       <button className="online-primary" type="submit">{authMode === 'login' ? 'Sign in' : 'Create account'}</button>
       {authError && <p className="online-error">{authError}</p>}
     </form> : <div className="online-account">
-      <div><small>SIGNED IN AS</small><strong>{player.username}</strong></div>
+      <div><small>SIGNED IN AS</small><strong>{player.username} · {player.rating ?? 1000} rating</strong></div>
       <button onClick={signOut}>Sign out</button>
     </div>}
 
@@ -151,7 +151,7 @@ export default function OnlinePanel() {
     </div>
 
     {match && <div className="online-match">
-      <div className="online-match-head"><strong>{match.mode === 'duel' ? '1v1 DUEL' : 'LIVE RACE'}</strong><span>{status === 'matched' ? 'Starting soon…' : status}</span></div>
+      <div className="online-match-head"><strong>{match.ranked ? 'RANKED ' : 'CASUAL '}{match.mode === 'duel' ? '1v1 DUEL' : 'LIVE RACE'}</strong><span>{status === 'matched' ? 'Starting soon…' : status}</span></div>
       <div className="online-prompt">{match.prompt}</div>
       {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} placeholder="Type the passage here…" spellCheck={false} />}
       <div className="online-match-stats"><span>Your speed: {wpm} estimated WPM</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
@@ -161,7 +161,7 @@ export default function OnlinePanel() {
 
     <div className="online-leaderboard">
       <div className="online-match-head"><strong>SERVER LEADERBOARD</strong><span>Average match WPM</span></div>
-      {leaderboard.length ? leaderboard.slice(0, 5).map((entry, index) => <div className="online-opponent" key={entry.username}><b>#{index + 1} {entry.username}</b><span>{entry.rating} rating · {entry.average_wpm} avg WPM</span></div>) : <p>No completed online matches yet.</p>}
+      {leaderboard.length ? leaderboard.slice(0, 5).map((entry, index) => <div className="online-opponent" key={entry.username}><b>#{index + 1} {entry.username}</b><span>{entry.rating} rating · {entry.average_wpm} avg WPM · {entry.matches_played} matches</span></div>) : <p>No completed online matches yet.</p>}
     </div>
     {authError && player && <p className="online-error">{authError}</p>}
   </section>
