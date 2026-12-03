@@ -97,7 +97,7 @@ export default function App() {
           <div className="typing-card">
             <div className="card-heading"><div><small>{mode === 'practice' ? 'THE PRACTICE ROOM' : mode === 'race' ? 'LIVE RACE' : 'DUEL ARENA'}</small><h2>{mode === 'practice' ? 'Ready, set, type.' : mode === 'race' ? 'Race lobby' : 'Head-to-head'}</h2></div><div className="controls"><div className="durations">{([15, 30, 60] as Duration[]).map(value => <button key={value} className={duration === value ? 'chosen' : ''} onClick={() => {setDuration(value);setRemaining(value);reset()}}>{value}s</button>)}</div><button className="icon-button" onClick={() => reset(true)} aria-label="New passage"><RotateCcw size={16}/></button></div></div>
             <div className="settings"><span>QUEUE</span><button onClick={() => setRanked(value => !value)}>{ranked ? 'Ranked' : 'Casual'}⌄</button><span>LANGUAGE</span><b>English</b><span>DIFFICULTY</span><b>Standard</b></div>
-            {mode !== 'practice' && <div className="backend-note"><Users size={16}/> Multiplayer matchmaking is not connected yet. This screen is ready for the live server integration.</div>}
+            {mode !== 'practice' && <div className="backend-note"><Users size={16}/> Real matchmaking is available in the Online Competition panel below. Sign in there to join a live queue.</div>}
             <div className="typing-area">
               <div className="metrics"><span><Timer size={15}/>{remaining}s</span><span>{wpm} WPM</span><span>{accuracy}% ACC</span><span>{errors} ERR</span></div>
               <div className="progress"><div style={{width: progress + '%'}}/></div>
@@ -106,7 +106,7 @@ export default function App() {
               {!started && !complete && <div className="hint">start typing to begin · press <kbd>tab</kbd> for a new passage</div>}
               {complete && <div className="result"><small>TEST COMPLETE</small><strong>{wpm} <i>WPM</i></strong><span>{accuracy}% accuracy · {errors} errors</span><button onClick={() => reset(true)}>Try another <RotateCcw size={14}/></button></div>}
             </div>
-            <div className="typing-footer"><span>{complete ? 'Run complete. Keep building consistency.' : started ? 'Keep going — accuracy comes first.' : 'Ready when you are.'}</span><button onClick={() => document.querySelector('textarea')?.focus()}>{mode === 'practice' ? 'Focus typing' : 'Join queue'} <ArrowRight size={15}/></button></div>
+            <div className="typing-footer"><span>{complete ? 'Run complete. Keep building consistency.' : started ? 'Keep going — accuracy comes first.' : 'Ready when you are.'}</span><button onClick={() => mode === 'practice' ? document.querySelector('.typing-area textarea')?.focus() : document.querySelector('.online-panel')?.scrollIntoView({behavior:'smooth'})}>{mode === 'practice' ? 'Focus typing' : 'Open live matchmaking'} <ArrowRight size={15}/></button></div>
           </div>
 
           <aside>
