@@ -47,6 +47,7 @@ export function attachMatchmaking(io, pool) {
     const room = {
       id,
       mode,
+      ranked,
       text,
       players: new Map(),
       startedAt: null,
