@@ -25,6 +25,10 @@ export default function OnlinePanel() {
 
   useEffect(() => {
     if (!token) return
+    fetch(SERVER_URL + '/api/auth/me', { headers: { Authorization: 'Bearer ' + token } })
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(data => setPlayer(data.player))
+      .catch(() => { localStorage.removeItem('mtc_token'); setToken(''); setPlayer(null) })
     const connection = io(SERVER_URL, { auth: { token } })
     setSocket(connection)
     connection.on('connect', () => setStatus('connected'))
