@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, ArrowRight, Crown, Keyboard, Medal, RotateCcw, Swords, Target, Timer, Trophy, Users, Zap } from 'lucide-react'
+import OnlinePanel from './OnlinePanel'
 
 type Mode = 'practice' | 'race' | 'duel'
 type Duration = 15 | 30 | 60
@@ -115,7 +116,8 @@ export default function App() {
         </section>
 
         <section className="leaderboard" id="leaderboard"><div className="section-title"><div><small>THE GLOBAL ARENA</small><h2>Top typists</h2></div><span>Preview data</span></div><div className="leader-head"><span>RANK</span><span>PLAYER</span><span>RATING</span><span>PEAK WPM</span><span>WIN RATE</span></div>{[['01','keymaster','2,840','168','91%'],['02','typeghost','2,765','159','87%'],['03','rapidrabbit','2,691','154','84%'],['04','syntaxx','2,612','149','82%']].map((row,index) => <div className="leader-row" key={row[1]}><span>#{row[0]}</span><b>{row[1]}</b><strong>{row[2]}</strong><span>{row[3]} WPM</span><span>{row[4]}</span></div>)}</section>
-        <p className="prototype-note">Prototype milestone · sample leaderboard data · online accounts and multiplayer are not connected yet.</p>
+        <p className="prototype-note">Solo practice is local. Online accounts, matchmaking and match results are handled by the separate server panel below.</p>
+        <OnlinePanel />
       </main>
       <footer><b>monkeytype<span>competitive</span></b><span>Built for the love of the keystroke.</span><span>v0.1.0</span></footer>
     </div>
