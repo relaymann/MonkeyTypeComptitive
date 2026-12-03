@@ -1,36 +1,79 @@
 # MonkeyTypeComptitive
 
-A modern competitive typing arena inspired by Monkeytype.
+A competitive typing arena inspired by Monkeytype, with solo practice and a separate online match service.
 
-## Current milestone
+## Current implementation
 
-- Responsive dark typing interface
-- Working solo typing test with 15, 30, and 60 second durations
-- Live WPM, accuracy, errors, and progress calculations
-- Passage rotation and test restart
-- Practice, race, and 1v1 entry screens
-- Ranked/casual queue selection UI
-- Clearly labelled prototype-only multiplayer and leaderboard areas
+- Responsive dark typing interface and local solo practice
+- 15, 30, and 60 second solo tests
+- WPM, accuracy, errors, and progress calculations
+- Player registration and sign-in with bcrypt password hashing
+- JWT-authenticated Socket.IO connections
+- Live 1v1 and race matchmaking
+- Server-calculated typing progress and match results
+- PostgreSQL persistence for players and completed matches
+- Leaderboard API based on completed online match averages
+
+Ranked rating/Elo, season progression, reconnect recovery, and production anti-cheat are not implemented yet. Online matchmaking requires the backend and PostgreSQL to be running; it is not simulated.
+
+## Requirements
+
+- Node.js 20+
+- PostgreSQL 14+
+- npm
 
 ## Run locally
 
-```bash
-npm install
-npm run dev
+1. Install dependencies from the repository root:
+
+   ```bash
+   npm install
+   ```
+
+2. Create a PostgreSQL database named `monkeytypecompetitive`.
+
+3. Apply the database schema:
+
+   ```bash
+   psql "postgresql://USER:PASSWORD@localhost:5432/monkeytypecompetitive" -f server/schema.sql
+   ```
+
+4. Copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` and replace `JWT_SECRET` with a long random secret.
+
+5. In terminal one, start the API and Socket.IO server:
+
+   ```bash
+   npm run dev:server
+   ```
+
+6. In terminal two, start the frontend:
+
+   ```bash
+   npm run dev
+   ```
+
+7. Open http://localhost:5173.
+
+The frontend connects to `http://localhost:3001` by default. To use another backend URL, create a root `.env.local` with:
+
+```env
+VITE_SERVER_URL=https://your-api-host.example
 ```
 
-Open http://localhost:5173 in your browser.
+## Backend endpoints
 
-## Backend status
+- `GET /api/health`
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `GET /api/leaderboard`
 
-This is currently a frontend milestone. Accounts, persistent player profiles, ranked matchmaking, real-time races, 1v1 sessions, and a live leaderboard still need backend implementation. No opponent simulation is presented as real online multiplayer.
+See [server/README.md](server/README.md) for the Socket.IO event protocol and deployment notes.
 
-## Planned engineering milestones
+## Deployment architecture
 
-1. Add authentication and player profiles.
-2. Add PostgreSQL persistence for results, ratings, and match history.
-3. Build an authoritative Socket.IO match server for races and duels.
-4. Validate WPM and accuracy on the server and add anti-cheat checks.
-5. Add ranked matchmaking, placement matches, seasons, and global leaderboards.
+- Frontend: Vercel
+- Persistent API and WebSocket server: a Node.js host that supports long-running processes
+- Database: managed PostgreSQL
 
-Deployment target: Vercel for the frontend and a persistent Node.js host for the WebSocket server.
+Do not deploy the Socket.IO server as a short-lived serverless function.
