@@ -8,6 +8,7 @@ const passages = [
 
 const queues = { race: { ranked: [], casual: [] }, duel: { ranked: [], casual: [] } }
 const rooms = new Map()
+const queueTimers = new Map()
 const MAX_MATCH_MS = 90_000
 
 function passage() {
@@ -98,6 +99,22 @@ export function attachMatchmaking(io, pool) {
     }, 3000)
   }
 
+  async function startMatch(mode, ranked, selected) {
+    try {
+      await createRoom(mode, selected, ranked)
+      for (const entry of selected) {
+        const target = io.sockets.sockets.get(entry.socketId)
+        if (target) {
+          const room = [...rooms.values()].find(candidate => candidate.players.has(entry.socketId))
+          if (room) target.join(room.id)
+        }
+      }
+    } catch (error) {
+      for (const entry of selected) io.to(entry.socketId).emit('queue:error', { error: 'Could not create a match. Please try again.' })
+      console.error('Match creation failed:', error)
+    }
+  }
+
   async function finishRoom(room, ioRef, db) {
     if (room.finished) return
     room.finished = true
@@ -175,18 +192,21 @@ export function attachMatchmaking(io, pool) {
       queue.push({ socketId: socket.id, playerId: identity.sub, username: identity.username })
       socket.emit('queue:joined', { mode, ranked, position: queue.length })
 
-      const required = 2
-      if (queue.length >= required) {
-        const selected = queue.splice(0, mode === 'duel' ? 2 : Math.min(queue.length, 8))
-        try {
-          await createRoom(mode, selected, ranked)
-          for (const entry of selected) {
-            const target = io.sockets.sockets.get(entry.socketId)
-            if (target) target.join([...rooms.values()].find(room => [...room.players.keys()].includes(entry.socketId))?.id)
-          }
-        } catch (error) {
-          for (const entry of selected) io.to(entry.socketId).emit('queue:error', { error: 'Could not create a match. Please try again.' })
-          console.error('Match creation failed:', error)
+      if (mode === 'duel' && queue.length >= 2) {
+        await startMatch(mode, ranked, queue.splice(0, 2))
+      } else if (mode === 'race' && queue.length >= 2) {
+        const queueKey = mode + ':' + (ranked ? 'ranked' : 'casual')
+        if (queue.length >= 8) {
+          clearTimeout(queueTimers.get(queueKey))
+          queueTimers.delete(queueKey)
+          await startMatch(mode, ranked, queue.splice(0, 8))
+        } else if (!queueTimers.has(queueKey)) {
+          const timer = setTimeout(async () => {
+            queueTimers.delete(queueKey)
+            const waiting = queues[mode][ranked ? 'ranked' : 'casual']
+            if (waiting.length >= 2) await startMatch(mode, ranked, waiting.splice(0, Math.min(waiting.length, 8)))
+          }, 5000)
+          queueTimers.set(queueKey, timer)
         }
       }
     })
