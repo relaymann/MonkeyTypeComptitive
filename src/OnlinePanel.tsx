@@ -4,7 +4,7 @@ import { io, Socket } from 'socket.io-client'
 const SERVER_URL = (import.meta as any).env?.VITE_SERVER_URL || 'http://localhost:3001'
 
 type Player = { id: string; username: string; email: string }
-type MatchResult = { username: string; wpm: number; accuracy: number; placement: number }
+type MatchResult = { username: string; wpm: number; accuracy: number; placement: number; rating?: number; ratingDelta?: number }
 
 export default function OnlinePanel() {
   const [token, setToken] = useState(() => localStorage.getItem('mtc_token') || '')
@@ -16,6 +16,7 @@ export default function OnlinePanel() {
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
   const [mode, setMode] = useState<'race' | 'duel'>('duel')
+  const [ranked, setRanked] = useState(true)
   const [status, setStatus] = useState('disconnected')
   const [match, setMatch] = useState<any>(null)
   const [typed, setTyped] = useState('')
@@ -87,7 +88,7 @@ export default function OnlinePanel() {
     setMatch(null)
     setResults([])
     setTyped('')
-    socket.emit('queue:join', { mode })
+    socket.emit('queue:join', { mode, ranked })
   }
 
   function leave() {
@@ -145,6 +146,7 @@ export default function OnlinePanel() {
         <button type="button" className={mode === 'race' ? 'active' : ''} onClick={() => setMode('race')}>Live race</button>
       </div>
       <p>{mode === 'duel' ? 'Find one opponent for a head-to-head match.' : 'Race other players in a shared typing lobby.'}</p>
+      <label className="ranked-toggle"><input type="checkbox" checked={ranked} onChange={event => setRanked(event.target.checked)} /> Ranked matchmaking <span>{ranked ? 'Rating changes apply' : 'Casual · no rating changes'}</span></label>
       {status === 'searching' ? <button className="online-primary" onClick={leave}>Leave matchmaking queue</button> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline' || status === 'playing' || status === 'matched'}>{status === 'playing' || status === 'matched' ? 'Match in progress' : 'Find a match'}</button>}
     </div>
 
@@ -159,7 +161,7 @@ export default function OnlinePanel() {
 
     <div className="online-leaderboard">
       <div className="online-match-head"><strong>SERVER LEADERBOARD</strong><span>Average match WPM</span></div>
-      {leaderboard.length ? leaderboard.slice(0, 5).map((entry, index) => <div className="online-opponent" key={entry.username}><b>#{index + 1} {entry.username}</b><span>{entry.average_wpm} WPM · {entry.matches_played} matches</span></div>) : <p>No completed online matches yet.</p>}
+      {leaderboard.length ? leaderboard.slice(0, 5).map((entry, index) => <div className="online-opponent" key={entry.username}><b>#{index + 1} {entry.username}</b><span>{entry.rating} rating · {entry.average_wpm} avg WPM</span></div>) : <p>No completed online matches yet.</p>}
     </div>
     {authError && player && <p className="online-error">{authError}</p>}
   </section>
