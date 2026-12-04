@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowRight, Crown, Keyboard, Medal, RotateCcw, Swords, Target, Timer, Trophy, Users, Zap } from 'lucide-react'
+import { ArrowRight, Keyboard, RotateCcw, Swords, Timer, Users } from 'lucide-react'
 import OnlinePanel from './OnlinePanel'
 
 type Mode = 'practice' | 'race' | 'duel'
@@ -17,9 +17,8 @@ export default function App() {
   const [passageIndex, setPassageIndex] = useState(0)
   const [typed, setTyped] = useState('')
   const [started, setStarted] = useState(false)
-  const [remaining, setRemaining] = useState(30)
+  const [remaining, setRemaining] = useState<Duration>(30)
   const [finished, setFinished] = useState(false)
-  const [ranked, setRanked] = useState(true)
 
   const target = useMemo(() => (passages[passageIndex] + ' ').repeat(4).trim(), [passageIndex])
   const correct = typed.split('').filter((char, index) => char === target[index]).length
@@ -32,7 +31,7 @@ export default function App() {
 
   useEffect(() => {
     if (!started || complete || remaining <= 0) return
-    const timer = window.setInterval(() => setRemaining(value => Math.max(0, value - 1)), 1000)
+    const timer = window.setInterval(() => setRemaining(value => Math.max(0, value - 1) as Duration), 1000)
     return () => window.clearInterval(timer)
   }, [started, complete, remaining])
 
@@ -48,7 +47,7 @@ export default function App() {
     if (nextPassage) setPassageIndex(value => (value + 1) % passages.length)
   }
 
-  function selectMode(next: Mode) {
+  function chooseMode(next: Mode) {
     setMode(next)
     reset()
   }
@@ -60,66 +59,59 @@ export default function App() {
     if (value.length >= target.length) setFinished(true)
   }
 
-  return (
-    <div className="shell">
-      <header className="topbar">
-        <a className="brand" href="#"><span className="brand-icon"><Keyboard size={19}/></span><span>monkeytype<span className="brand-green">competitive</span></span></a>
-        <nav>
-          <button className={mode === 'practice' ? 'nav-active' : ''} onClick={() => selectMode('practice')}>Practice</button>
-          <button className={mode === 'race' ? 'nav-active' : ''} onClick={() => selectMode('race')}>Races</button>
-          <button className={mode === 'duel' ? 'nav-active' : ''} onClick={() => selectMode('duel')}>1v1 duels</button>
-          <a href="#leaderboard">Leaderboard</a>
-        </nav>
-        <div className="profile"><span className="status-dot"/> <span>PRESEASON</span><div className="avatar">G</div></div>
-      </header>
+  function focusTyping() {
+    document.querySelector<HTMLTextAreaElement>('.typing-area textarea')?.focus()
+  }
 
-      <main>
-        <section className="hero">
-          <div><div className="eyebrow"><span/> THE TYPING ARENA</div><h1>Make every keystroke <em>count.</em></h1><p>Train your speed. Challenge your friends. Climb the ranks.</p></div>
-          <div className="season"><Trophy size={21}/><div><small>CURRENT SEASON</small><strong>Season Zero</strong><span>The proving grounds</span></div><b>PRESEASON</b></div>
-        </section>
+  return <div className="shell monkey-shell">
+    <header className="topbar monkey-topbar">
+      <a className="brand" href="#"><Keyboard size={19}/><span>monkeytype<span className="brand-green">competitive</span></span></a>
+      <nav className="monkey-nav">
+        <button className={mode === 'practice' ? 'nav-active' : ''} onClick={() => chooseMode('practice')}>test</button>
+        <button className={mode === 'race' ? 'nav-active' : ''} onClick={() => chooseMode('race')}>race</button>
+        <button className={mode === 'duel' ? 'nav-active' : ''} onClick={() => chooseMode('duel')}>duel</button>
+        <a href="#online">leaderboard</a>
+      </nav>
+      <a className="monkey-account" href="#online">account</a>
+    </header>
 
-        <section className="stats">
-          <div><Zap/><strong>— <small>WPM</small></strong><span>PERSONAL BEST</span></div>
-          <div><Target/><strong>—<small>%</small></strong><span>BEST ACCURACY</span></div>
-          <div><Activity/><strong>0 <small>days</small></strong><span>DAILY STREAK</span></div>
-          <div><Medal/><strong>Unranked</strong><span>COMPETITIVE RANK</span></div>
-        </section>
+    <main className="monkey-main">
+      <div className="monkey-settings">
+        <div className="setting-cluster"><span>time</span>{([15, 30, 60] as Duration[]).map(value => <button key={value} className={duration === value ? 'active' : ''} onClick={() => { setDuration(value); setRemaining(value); reset() }}>{value}</button>)}</div>
+        <i/>
+        <div className="setting-cluster"><span>language</span><button className="active">english</button></div>
+        <i/>
+        <div className="setting-cluster"><span>mode</span><button className={mode === 'practice' ? 'active' : ''} onClick={() => chooseMode('practice')}>practice</button><button className={mode === 'race' ? 'active' : ''} onClick={() => chooseMode('race')}>race</button><button className={mode === 'duel' ? 'active' : ''} onClick={() => chooseMode('duel')}>1v1</button></div>
+      </div>
 
-        <div className="section-title"><div><small>PLAY YOUR WAY</small><h2>Choose your match</h2></div><span>● Local preview</span></div>
-        <section className="modes">
-          <button className={mode === 'practice' ? 'mode selected' : 'mode'} onClick={() => selectMode('practice')}><Keyboard/><small>WARM UP</small><h3>Solo practice</h3><p>Sharpen your accuracy and build a new personal best.</p><b>Start practicing ↗</b></button>
-          <button className={mode === 'race' ? 'mode selected' : 'mode'} onClick={() => selectMode('race')}><Users/><small>2–8 PLAYERS</small><h3>Live race</h3><p>Line up at the starting grid and race to the finish.</p><b>Enter race ↗</b></button>
-          <button className={mode === 'duel' ? 'mode selected' : 'mode'} onClick={() => selectMode('duel')}><Swords/><small>HEAD TO HEAD</small><h3>1v1 duel</h3><p>Challenge a rival and settle it in a typing showdown.</p><b>Find opponent ↗</b></button>
-        </section>
+      <section className="monkey-test">
+        <div className="monkey-test-meta">
+          <span className="mode-indicator"><b/> {mode === 'practice' ? 'solo practice' : mode === 'race' ? 'live race · join below' : '1v1 duel · join below'}</span>
+          <div className="monkey-stats"><span><Timer size={14}/>{remaining}</span><span>{wpm} wpm</span><span>{accuracy}% acc</span><span>{errors} errors</span></div>
+        </div>
+        <div className="typing-area monkey-typing-area" onClick={focusTyping}>
+          <div className="words">{target.split('').map((char, index) => <span key={index} className={index < typed.length ? typed[index] === char ? 'correct' : 'incorrect' : index === typed.length ? 'cursor' : ''}>{char === ' ' ? '\u00a0' : char}</span>)}</div>
+          <textarea value={typed} onChange={event => onType(event.target.value)} onKeyDown={event => { if (event.key === 'Tab') { event.preventDefault(); reset(true) } }} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label="Type the displayed passage"/>
+          {!started && !complete && <div className="monkey-hint">click here or start typing</div>}
+          {complete && <div className="result monkey-result"><small>test complete</small><strong>{wpm} <i>wpm</i></strong><span>{accuracy}% accuracy · {errors} errors</span><button onClick={() => reset(true)}>restart test <RotateCcw size={14}/></button></div>}
+        </div>
+        <div className="monkey-test-footer">
+          <button onClick={() => reset(true)} aria-label="Restart test"><RotateCcw size={15}/></button>
+          <span>tab + enter — restart test</span>
+          <button onClick={focusTyping}><Keyboard size={14}/> focus</button>
+        </div>
+      </section>
 
-        <section className="content-grid">
-          <div className="typing-card">
-            <div className="card-heading"><div><small>{mode === 'practice' ? 'THE PRACTICE ROOM' : mode === 'race' ? 'LIVE RACE' : 'DUEL ARENA'}</small><h2>{mode === 'practice' ? 'Ready, set, type.' : mode === 'race' ? 'Race lobby' : 'Head-to-head'}</h2></div><div className="controls"><div className="durations">{([15, 30, 60] as Duration[]).map(value => <button key={value} className={duration === value ? 'chosen' : ''} onClick={() => {setDuration(value);setRemaining(value);reset()}}>{value}s</button>)}</div><button className="icon-button" onClick={() => reset(true)} aria-label="New passage"><RotateCcw size={16}/></button></div></div>
-            <div className="settings"><span>QUEUE</span><b>Choose in online panel</b><span>LANGUAGE</span><b>English</b><span>DIFFICULTY</span><b>Standard</b></div>
-            {mode !== 'practice' && <div className="backend-note"><Users size={16}/> Real matchmaking is available in the Online Competition panel below. Sign in there to join a live queue.</div>}
-            <div className="typing-area">
-              <div className="metrics"><span><Timer size={15}/>{remaining}s</span><span>{wpm} WPM</span><span>{accuracy}% ACC</span><span>{errors} ERR</span></div>
-              <div className="progress"><div style={{width: progress + '%'}}/></div>
-              <div className="words">{target.split('').map((char, index) => <span key={index} className={index < typed.length ? typed[index] === char ? 'correct' : 'incorrect' : index === typed.length ? 'cursor' : ''}>{char === ' ' ? '\u00a0' : char}</span>)}</div>
-              <textarea value={typed} onChange={event => onType(event.target.value)} onKeyDown={event => {if (event.key === 'Tab') {event.preventDefault();reset(true)}}} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label="Type the displayed passage" placeholder="Start typing here…"/>
-              {!started && !complete && <div className="hint">start typing to begin · press <kbd>tab</kbd> for a new passage</div>}
-              {complete && <div className="result"><small>TEST COMPLETE</small><strong>{wpm} <i>WPM</i></strong><span>{accuracy}% accuracy · {errors} errors</span><button onClick={() => reset(true)}>Try another <RotateCcw size={14}/></button></div>}
-            </div>
-            <div className="typing-footer"><span>{complete ? 'Run complete. Keep building consistency.' : started ? 'Keep going — accuracy comes first.' : 'Ready when you are.'}</span><button onClick={() => mode === 'practice' ? document.querySelector('.typing-area textarea')?.focus() : document.querySelector('.online-panel')?.scrollIntoView({behavior:'smooth'})}>{mode === 'practice' ? 'Focus typing' : 'Open live matchmaking'} <ArrowRight size={15}/></button></div>
-          </div>
+      <div className="monkey-online-prompt">
+        <span>{mode === 'practice' ? 'want a challenge?' : mode === 'race' ? 'race other typists' : 'challenge a rival'}</span>
+        <button onClick={() => document.querySelector('#online')?.scrollIntoView({ behavior: 'smooth' })}>{mode === 'practice' ? 'play online' : mode === 'race' ? 'find a race' : 'find a duel'} <ArrowRight size={14}/></button>
+      </div>
 
-          <aside>
-            <div className="rank-card"><div className="aside-label">YOUR COMPETITIVE STATUS <Crown size={16}/></div><div className="medal"><Medal size={28}/></div><h3>Unranked</h3><p>Complete your first ranked match to earn a place on the ladder.</p><div className="placement"><span>PLACEMENT PROGRESS</span><b>0 / 5 matches</b></div><div className="rank-bar"><span/></div><button onClick={() => {setMode('duel');setRanked(true);reset()}}>Start placements <ArrowRight size={14}/></button></div>
-            <div className="daily-card"><small>DAILY CHALLENGE</small><h3>Accuracy first.</h3><p>Finish a 30-second test with at least 97% accuracy.</p><div><Target size={14}/> Reward: 150 XP <span>0 / 1</span></div></div>
-          </aside>
-        </section>
-
-        <section className="leaderboard" id="leaderboard"><div className="section-title"><div><small>THE GLOBAL ARENA</small><h2>Top typists</h2></div><span>Live data below</span></div><div className="leader-row"><b>Online leaderboard is loaded from completed server matches.</b></div></section>
-        <p className="prototype-note">Solo practice is local. Online accounts, matchmaking and match results are handled by the separate server panel below.</p>
+      <section className="monkey-competition" id="online">
+        <div className="competition-heading"><div><small>COMPETITIVE</small><h2>Play with other typists</h2><p>Queue for a live race or a ranked 1v1 duel.</p></div><div className="competition-icons"><Users size={17}/><Swords size={17}/></div></div>
         <OnlinePanel />
-      </main>
-      <footer><b>monkeytype<span>competitive</span></b><span>Built for the love of the keystroke.</span><span>v0.1.0</span></footer>
-    </div>
-  )
+      </section>
+    </main>
+    <footer className="monkey-footer"><b>monkeytype<span>competitive</span></b><span>built for the love of the keystroke</span></footer>
+  </div>
 }
