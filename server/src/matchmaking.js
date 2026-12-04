@@ -290,6 +290,7 @@ export function attachMatchmaking(io, pool) {
     const result = standings.map(row => ({
       username: row.player.username,
       wpm: row.player.progress.wpm,
+      score: Math.max(0, row.player.progress.typedLength - row.player.progress.errors),
       accuracy: row.player.progress.accuracy,
       errors: row.player.progress.errors,
       placement: row.placement,
