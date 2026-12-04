@@ -26,6 +26,7 @@ export default function OnlinePanel() {
   const [results, setResults] = useState<MatchResult[]>([])
   const [teamResults, setTeamResults] = useState<TeamResult[]>([])
   const [matchStartedAt, setMatchStartedAt] = useState(0)
+  const [, setMatchTick] = useState(0)
   const [leaderboard, setLeaderboard] = useState<any[]>([])
 
   useEffect(() => {
@@ -75,6 +76,12 @@ export default function OnlinePanel() {
     })
     return () => { connection.disconnect(); setSocket(null) }
   }, [token])
+
+  useEffect(() => {
+    if (status !== 'playing') return
+    const interval = window.setInterval(() => setMatchTick(value => value + 1), 100)
+    return () => window.clearInterval(interval)
+  }, [status])
 
   useEffect(() => {
     fetch(SERVER_URL + '/api/leaderboard')
@@ -143,6 +150,7 @@ export default function OnlinePanel() {
   const correct = match ? typed.split('').filter((char, index) => char === match.prompt[index]).length : 0
   const elapsedMinutes = matchStartedAt ? Math.max((Date.now() - matchStartedAt) / 60000, 1 / 60) : 1 / 60
   const wpm = typed.length ? Math.round((correct / 5) / elapsedMinutes) : 0
+  const accuracy = typed.length ? Math.round((correct / typed.length) * 100) : 100
 
   return <section className="online-panel">
     <div className="online-heading">
@@ -181,7 +189,7 @@ export default function OnlinePanel() {
       {match.mode === 'team' && <div className="online-team-roster">{['A', 'B'].map(team => <div key={team}><strong>TEAM {team}</strong>{match.players?.filter((item: any) => item.team === team).map((item: any) => <span key={item.username}>{item.username}{item.username === player?.username ? ' · YOU' : ''}</span>)}</div>)}</div>}
       <div className="online-prompt">{match.prompt}</div>
       {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} placeholder="Type the passage here…" spellCheck={false} />}
-      <div className="online-match-stats"><span>Your speed: {wpm} estimated WPM</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
+      <div className="online-match-stats"><span>Your speed: {wpm} WPM</span><span>{accuracy}% accuracy</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
       {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}{match.mode === 'team' ? ' · TEAM ' + data.team : ''}</b><span>{data.left ? 'Disconnected · forfeited' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
       {status === 'finished' && match.mode === 'team' && teamResults.map(team => <div className="online-opponent online-team-result" key={team.team}><b>{team.noContest ? 'NO CONTEST' : team.tied ? 'TIE' : team.placement === 1 ? 'WINNER' : 'RUNNER-UP'} · TEAM {team.team}{team.forfeited ? ' · FORFEIT' : ''}</b><span>{team.score} team points · {team.wpm} combined WPM · {team.accuracy}% accuracy · {team.errors} errors</span></div>)}
       {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>{match.mode === 'team' ? 'Team ' + result.team + ' · ' : '#' + result.placement + ' '}{result.username}</b><span>{result.wpm} individual WPM · {result.accuracy}% accuracy{result.ratingDelta !== undefined && match.ranked ? ' · ' + (result.ratingDelta >= 0 ? '+' : '') + result.ratingDelta + ' rating' : ''}</span></div>)}
