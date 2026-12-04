@@ -177,8 +177,9 @@ export function attachMatchmaking(io, pool) {
       ratingDeltas.set(player.playerId, delta)
     }
 
-    const client = await db.connect()
+    let client
     try {
+      client = await db.connect()
       await client.query('BEGIN')
       for (let i = 0; i < standings.length; i += 1) {
         const player = standings[i]
@@ -194,11 +195,11 @@ export function attachMatchmaking(io, pool) {
       await client.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
       await client.query('COMMIT')
     } catch (error) {
-      await client.query('ROLLBACK').catch(() => {})
+      if (client) await client.query('ROLLBACK').catch(() => {})
       room.finalizing = false
       throw error
     } finally {
-      client.release()
+      client?.release()
     }
 
     room.finished = true
