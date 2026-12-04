@@ -182,8 +182,9 @@ export function attachMatchmaking(io, pool) {
       return {
         id, players: members,
         score: active.reduce((sum, player) => sum + player.progress.typedLength - player.progress.errors, 0),
+        typed: active.reduce((sum, player) => sum + player.progress.typedLength, 0),
         wpm: active.reduce((sum, player) => sum + player.progress.wpm, 0),
-        accuracy: active.length ? active.reduce((sum, player) => sum + player.progress.accuracy, 0) / active.length : 0,
+        accuracy: active.reduce((sum, player) => sum + player.progress.typedLength, 0) ? (active.reduce((sum, player) => sum + player.progress.typedLength - player.progress.errors, 0) / active.reduce((sum, player) => sum + player.progress.typedLength, 0)) * 100 : 100,
         errors: members.reduce((sum, player) => sum + player.progress.errors, 0),
         forfeited: members.some(player => player.disconnected)
       }
