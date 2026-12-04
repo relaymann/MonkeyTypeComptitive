@@ -54,6 +54,8 @@ export function attachMatchmaking(io, pool) {
       players: new Map(),
       startedAt: null,
       timer: null,
+      countdownTimer: null,
+      startRetryTimer: null,
       retryTimer: null,
       finalizing: false,
       finished: false
@@ -112,7 +114,7 @@ export function attachMatchmaking(io, pool) {
     }
 
     const beginMatch = async () => {
-      room.retryTimer = null
+      room.startRetryTimer = null
       if (room.finished || room.startedAt) return
       const startedAt = Date.now()
       try {
@@ -122,10 +124,10 @@ export function attachMatchmaking(io, pool) {
         io.to(room.id).emit('match:started', { startedAt, durationMs: MAX_MATCH_MS })
       } catch (error) {
         console.error('Could not start match:', error)
-        room.retryTimer = setTimeout(beginMatch, 5000)
+        room.startRetryTimer = setTimeout(beginMatch, 5000)
       }
     }
-    room.retryTimer = setTimeout(beginMatch, 3000)
+    room.countdownTimer = setTimeout(beginMatch, 3000)
   }
 
   async function startMatch(mode, ranked, selected) {
@@ -205,6 +207,8 @@ export function attachMatchmaking(io, pool) {
     room.finished = true
     room.finalizing = false
     clearTimeout(room.timer)
+    clearTimeout(room.countdownTimer)
+    clearTimeout(room.startRetryTimer)
     clearTimeout(room.retryTimer)
     const result = standings.map((player, index) => ({
       username: player.username,
@@ -311,9 +315,11 @@ export function attachMatchmaking(io, pool) {
       for (const room of rooms.values()) {
         if (room.players.has(socket.id) && !room.finished) {
           const player = room.players.get(socket.id)
-          player.finishedAt = Date.now()
-          player.disconnected = true
-          socket.to(room.id).emit('race:player-left', { username: player.username })
+          if (!player.finishedAt) {
+            player.finishedAt = Date.now()
+            player.disconnected = true
+            socket.to(room.id).emit('race:player-left', { username: player.username })
+          }
           if ([...room.players.values()].every(item => item.finishedAt)) finalizeWithRetry(room)
         }
       }
