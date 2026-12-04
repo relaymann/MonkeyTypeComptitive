@@ -391,7 +391,7 @@ export function attachMatchmaking(io, pool) {
           if (!player.finishedAt) {
             player.finishedAt = Date.now()
             player.disconnected = true
-            socket.to(room.id).emit('race:player-left', { username: player.username })
+            socket.to(room.id).emit('race:player-left', { username: player.username, team: player.team })
           }
           if ([...room.players.values()].every(item => item.finishedAt)) finalizeWithRetry(room)
         }
