@@ -56,7 +56,7 @@ export default function App() {
     requestAnimationFrame(()=>inputRef.current?.focus())
   },[duration,mode,wordCount,punctuation,numbers])
 
-  useEffect(()=>{if(!started||finished||mode!=='time')return;const id=window.setInterval(()=>{const left=Math.max(0,duration-Math.floor((Date.now()-(startedAt.current||Date.now()))/1000));setRemaining(left);if(left===0)setFinished(true)},100);return()=>window.clearInterval(id)},[started,finished,duration,mode])
+  useEffect(()=>{if(!started||finished)return;const id=window.setInterval(()=>{setClockTick(value=>value+1);if(mode==='time'){const left=Math.max(0,duration-Math.floor((Date.now()-(startedAt.current||Date.now()))/1000));setRemaining(left);if(left===0)setFinished(true)}},100);return()=>window.clearInterval(id)},[started,finished,duration,mode])
 
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -100,8 +100,8 @@ export default function App() {
     {onlineOpen?<main className="online-page"><div className="online-title"><small>COMPETITIVE MODE</small><h1>Race the world.</h1><p>Find a live race or challenge one player in a ranked duel.</p></div><OnlinePanel/></main>:<main className="test-page">
       <div className="config">
         <div className="config-modes">
-          <button className={punctuation?'on':''} onClick={()=>{setPunctuation(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers));setTyped('');setStarted(false);startedAt.current=null}}>punctuation</button>
-          <button className={numbers?'on':''} onClick={()=>{setNumbers(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,!numbers));setTyped('');setStarted(false);startedAt.current=null}}>numbers</button>
+          <button disabled={mode==='quote'} className={punctuation?'on':''} onClick={()=>{setPunctuation(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers));setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration)}}>punctuation</button>
+          <button disabled={mode==='quote'} className={numbers?'on':''} onClick={()=>{setNumbers(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,!numbers));setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration)}}>numbers</button>
           <i/>
           {(['time','words','quote','zen'] as TestMode[]).map(m=><button key={m} className={mode===m?'on':''} onClick={()=>setTestMode(m)}>{m}</button>)}
         </div>
