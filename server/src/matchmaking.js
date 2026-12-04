@@ -249,8 +249,8 @@ export function attachMatchmaking(io, pool) {
         const delta = ratingDeltas.get(player.playerId) || 0
         if (room.ranked && delta !== 0) await client.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
         await client.query(
-          'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5, rating_before = $6, rating_delta = $7, team_id = $8 WHERE match_id = $9 AND player_id = $10',
-          [player.progress.wpm, player.progress.accuracy, player.progress.errors, row.placement, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, player.team, room.id, player.playerId]
+          'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5, rating_before = $6, rating_delta = $7, team_id = $8, score = $9 WHERE match_id = $10 AND player_id = $11',
+          [player.progress.wpm, player.progress.accuracy, player.progress.errors, row.placement, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, player.team, Math.max(0, player.progress.typedLength - player.progress.errors), room.id, player.playerId]
         )
       }
       await client.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
