@@ -4,7 +4,8 @@ import { io, Socket } from 'socket.io-client'
 const SERVER_URL = (import.meta as any).env?.VITE_SERVER_URL || 'http://localhost:3001'
 
 type Player = { id: string; username: string; email: string; rating?: number }
-type MatchResult = { username: string; wpm: number; accuracy: number; placement: number; rating?: number; ratingDelta?: number }
+type MatchResult = { username: string; wpm: number; accuracy: number; placement: number; team?: string | null; teamWpm?: number; teamAccuracy?: number; rating?: number; ratingDelta?: number; disconnected?: boolean }
+type TeamResult = { team: string; wpm: number; accuracy: number; errors: number; forfeited: boolean }
 
 export default function OnlinePanel() {
   const [token, setToken] = useState(() => localStorage.getItem('mtc_token') || '')
@@ -15,13 +16,14 @@ export default function OnlinePanel() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
-  const [mode, setMode] = useState<'race' | 'duel'>('duel')
+  const [mode, setMode] = useState<'race' | 'duel' | 'team'>('duel')
   const [ranked, setRanked] = useState(true)
   const [status, setStatus] = useState('disconnected')
   const [match, setMatch] = useState<any>(null)
   const [typed, setTyped] = useState('')
   const [opponents, setOpponents] = useState<Record<string, any>>({})
   const [results, setResults] = useState<MatchResult[]>([])
+  const [teamResults, setTeamResults] = useState<TeamResult[]>([])
   const [matchStartedAt, setMatchStartedAt] = useState(0)
   const [leaderboard, setLeaderboard] = useState<any[]>([])
 
@@ -52,13 +54,14 @@ export default function OnlinePanel() {
       setMatchStartedAt(0)
       setTyped('')
       setResults([])
+      setTeamResults([])
       setOpponents({})
       setStatus('matched')
     })
     connection.on('match:started', (data: any) => { setMatchStartedAt(data.startedAt || Date.now()); setStatus('playing') })
     connection.on('race:player-progress', (data: any) => setOpponents(current => ({ ...current, [data.username]: data })))
     connection.on('race:player-left', (data: any) => setOpponents(current => ({ ...current, [data.username]: { left: true } })))
-    connection.on('match:ended', (data: any) => { setResults(data.results || []); setStatus('finished') })
+    connection.on('match:ended', (data: any) => { setResults(data.results || []); setTeamResults(data.teams || []); setStatus('finished') })
     return () => { connection.disconnect(); setSocket(null) }
   }, [token])
 
@@ -97,6 +100,7 @@ export default function OnlinePanel() {
     setAuthError('')
     setMatch(null)
     setResults([])
+    setTeamResults([])
     setTyped('')
     socket.emit('queue:join', { mode, ranked })
   }
@@ -153,20 +157,23 @@ export default function OnlinePanel() {
     <div className="online-queue">
       <div className="online-tabs">
         <button type="button" className={mode === 'duel' ? 'active' : ''} onClick={() => setMode('duel')}>1v1 duel</button>
+        <button type="button" className={mode === 'team' ? 'active' : ''} onClick={() => setMode('team')}>2v2 teams</button>
         <button type="button" className={mode === 'race' ? 'active' : ''} onClick={() => setMode('race')}>Live race</button>
       </div>
-      <p>{mode === 'duel' ? 'Find one opponent for a head-to-head match.' : 'Race other players in a shared typing lobby.'}</p>
+      <p>{mode === 'duel' ? 'Find one opponent for a head-to-head match.' : mode === 'team' ? 'Team up in a 2v2. Four players type independently; both teammates’ WPM are added together.' : 'Race other players in a shared typing lobby.'}</p>
       <label className="ranked-toggle"><input type="checkbox" checked={ranked} onChange={event => setRanked(event.target.checked)} /> Ranked matchmaking <span>{ranked ? 'Rating changes apply' : 'Casual · no rating changes'}</span></label>
       {status === 'searching' ? <button className="online-primary" onClick={leave}>Leave matchmaking queue</button> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline' || status === 'playing' || status === 'matched'}>{status === 'playing' || status === 'matched' ? 'Match in progress' : 'Find a match'}</button>}
     </div>
 
     {match && <div className="online-match">
       <div className="online-match-head"><strong>{match.ranked ? 'RANKED ' : 'CASUAL '}{match.mode === 'duel' ? '1v1 DUEL' : 'LIVE RACE'}</strong><span>{status === 'matched' ? 'Starting soon…' : status}</span></div>
+      {match.mode === 'team' && <div className="online-team-roster">{['A', 'B'].map(team => <div key={team}><strong>TEAM {team}</strong>{match.players?.filter((item: any) => item.team === team).map((item: any) => <span key={item.username}>{item.username}{item.username === player?.username ? ' · YOU' : ''}</span>)}</div>)}</div>}
       <div className="online-prompt">{match.prompt}</div>
       {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} placeholder="Type the passage here…" spellCheck={false} />}
       <div className="online-match-stats"><span>Your speed: {wpm} estimated WPM</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
-      {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}</b><span>{data.left ? 'Disconnected · eliminated' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
-      {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>#{result.placement} {result.username}</b><span>{result.wpm} WPM · {result.accuracy}% accuracy</span></div>)}
+      {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}{match.mode === 'team' ? ' · TEAM ' + data.team : ''}</b><span>{data.left ? 'Disconnected · forfeited' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
+      {status === 'finished' && match.mode === 'team' && teamResults.map(team => <div className="online-opponent online-team-result" key={team.team}><b>TEAM {team.team} · {team.forfeited ? 'FORFEIT' : 'FINAL'}</b><span>{team.wpm} combined WPM · {team.accuracy}% team accuracy · {team.errors} errors</span></div>)}
+      {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>{match.mode === 'team' ? 'Team ' + result.team + ' · ' : '#' + result.placement + ' '}{result.username}</b><span>{result.wpm} individual WPM · {result.accuracy}% accuracy{result.ratingDelta !== undefined && match.ranked ? ' · ' + (result.ratingDelta >= 0 ? '+' : '') + result.ratingDelta + ' rating' : ''}</span></div>)}
     </div>}
 
     <div className="online-leaderboard">
