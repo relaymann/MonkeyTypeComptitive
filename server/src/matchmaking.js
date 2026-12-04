@@ -53,6 +53,8 @@ export function attachMatchmaking(io, pool) {
       players: new Map(),
       startedAt: null,
       timer: null,
+      retryTimer: null,
+      finalizing: false,
       finished: false
     }
 
@@ -62,26 +64,43 @@ export function attachMatchmaking(io, pool) {
         playerId: entry.playerId,
         username: entry.username,
         progress: { typedLength: 0, wpm: 0, accuracy: 100, errors: 0, progress: 0 },
-        finishedAt: null
+        finishedAt: null,
+        disconnected: false
       })
     }
 
-    const ratingResult = await pool.query('SELECT id, rating FROM players WHERE id = ANY($1::uuid[])', [entries.map(entry => entry.playerId)])
-    const ratings = new Map(ratingResult.rows.map(row => [row.id, Number(row.rating)]))
-    for (const player of room.players.values()) player.rating = ratings.get(player.playerId) ?? 1000
-
-    const dbMatch = await pool.query(
-      'INSERT INTO matches (mode, prompt, status, ranked) VALUES ($1, $2, $3, $4) RETURNING id',
-      [mode, text, 'active', ranked]
-    )
-    room.id = dbMatch.rows[0].id
-    rooms.set(room.id, room)
-
-    for (const player of room.players.values()) {
-      await pool.query(
-        'INSERT INTO match_players (match_id, player_id, rating_before) VALUES ($1, $2, $3)',
-        [room.id, player.playerId, player.rating]
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      const ratingResult = await client.query(
+        'SELECT id, rating FROM players WHERE id = ANY($1::uuid[])',
+        [entries.map(entry => entry.playerId)]
       )
+      const ratings = new Map(ratingResult.rows.map(row => [row.id, Number(row.rating)]))
+      for (const player of room.players.values()) player.rating = ratings.get(player.playerId) ?? 1000
+
+      const dbMatch = await client.query(
+        'INSERT INTO matches (mode, prompt, status, ranked) VALUES ($1, $2, $3, $4) RETURNING id',
+        [mode, text, 'active', ranked]
+      )
+      room.id = dbMatch.rows[0].id
+
+      for (const player of room.players.values()) {
+        await client.query(
+          'INSERT INTO match_players (match_id, player_id, rating_before) VALUES ($1, $2, $3)',
+          [room.id, player.playerId, player.rating]
+        )
+      }
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw error
+    } finally {
+      client.release()
+    }
+
+    rooms.set(room.id, room)
+    for (const player of room.players.values()) {
       io.to(player.socketId).emit('match:found', {
         matchId: room.id,
         mode,
@@ -91,12 +110,20 @@ export function attachMatchmaking(io, pool) {
       })
     }
 
-    setTimeout(() => {
-      if (room.finished) return
-      room.startedAt = Date.now()
-      room.timer = setTimeout(() => finishRoom(room, io, pool).catch(error => console.error('Match finalization failed:', error)), MAX_MATCH_MS)
-      io.to(room.id).emit('match:started', { startedAt: room.startedAt, durationMs: MAX_MATCH_MS })
-    }, 3000)
+    const beginMatch = async () => {
+      if (room.finished || room.startedAt) return
+      const startedAt = Date.now()
+      try {
+        await pool.query('UPDATE matches SET started_at = NOW() WHERE id = $1', [room.id])
+        room.startedAt = startedAt
+        room.timer = setTimeout(() => finalizeWithRetry(room), MAX_MATCH_MS)
+        io.to(room.id).emit('match:started', { startedAt, durationMs: MAX_MATCH_MS })
+      } catch (error) {
+        console.error('Could not start match:', error)
+        room.retryTimer = setTimeout(beginMatch, 5000)
+      }
+    }
+    room.retryTimer = setTimeout(beginMatch, 3000)
   }
 
   async function startMatch(mode, ranked, selected) {
@@ -116,11 +143,11 @@ export function attachMatchmaking(io, pool) {
   }
 
   async function finishRoom(room, ioRef, db) {
-    if (room.finished) return
-    room.finished = true
-    clearTimeout(room.timer)
+    if (room.finished || room.finalizing) return
+    room.finalizing = true
 
     const standings = [...room.players.values()].sort((a, b) => {
+      if (a.disconnected !== b.disconnected) return a.disconnected ? 1 : -1
       if (a.finishedAt && b.finishedAt) return a.finishedAt - b.finishedAt
       if (a.finishedAt) return -1
       if (b.finishedAt) return 1
@@ -130,36 +157,50 @@ export function attachMatchmaking(io, pool) {
     const ratingDeltas = new Map()
     for (let index = 0; index < standings.length; index += 1) {
       const player = standings[index]
-      let delta = 0
-      if (room.ranked && standings.length > 1) {
-        let expectedTotal = 0
-        let actualTotal = 0
-        let opponents = 0
+      let expectedTotal = 0
+      let actualTotal = 0
+      let opponents = 0
+      if (room.ranked && standings.length > 1 && !player.disconnected) {
         for (let otherIndex = 0; otherIndex < standings.length; otherIndex += 1) {
           if (otherIndex === index) continue
           const opponent = standings[otherIndex]
           expectedTotal += 1 / (1 + Math.pow(10, (opponent.rating - player.rating) / 400))
-          actualTotal += index < otherIndex ? 1 : index === otherIndex ? 0.5 : 0
+          actualTotal += index < otherIndex ? 1 : 0
           opponents += 1
         }
-        delta = Math.round(32 * ((actualTotal / opponents) - (expectedTotal / opponents)))
       }
+      const delta = opponents ? Math.round(32 * ((actualTotal / opponents) - (expectedTotal / opponents))) : 0
       ratingDeltas.set(player.playerId, delta)
     }
 
-    for (let i = 0; i < standings.length; i += 1) {
-      const player = standings[i]
-      const delta = ratingDeltas.get(player.playerId) || 0
-      if (room.ranked) {
-        await db.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
+    const client = await db.connect()
+    try {
+      await client.query('BEGIN')
+      for (let i = 0; i < standings.length; i += 1) {
+        const player = standings[i]
+        const delta = ratingDeltas.get(player.playerId) || 0
+        if (room.ranked && delta !== 0) {
+          await client.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
+        }
+        await client.query(
+          'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5, rating_before = $6, rating_delta = $7 WHERE match_id = $8 AND player_id = $9',
+          [player.progress.wpm, player.progress.accuracy, player.progress.errors, i + 1, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, room.id, player.playerId]
+        )
       }
-      await db.query(
-        'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5, rating_before = $6, rating_delta = $7 WHERE match_id = $8 AND player_id = $9',
-        [player.progress.wpm, player.progress.accuracy, player.progress.errors, i + 1, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, room.id, player.playerId]
-      )
+      await client.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      room.finalizing = false
+      throw error
+    } finally {
+      client.release()
     }
-    await db.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
 
+    room.finished = true
+    room.finalizing = false
+    clearTimeout(room.timer)
+    clearTimeout(room.retryTimer)
     const result = standings.map((player, index) => ({
       username: player.username,
       wpm: player.progress.wpm,
@@ -167,10 +208,23 @@ export function attachMatchmaking(io, pool) {
       errors: player.progress.errors,
       placement: index + 1,
       rating: player.rating + (ratingDeltas.get(player.playerId) || 0),
-      ratingDelta: ratingDeltas.get(player.playerId) || 0
+      ratingDelta: ratingDeltas.get(player.playerId) || 0,
+      disconnected: player.disconnected
     }))
     ioRef.to(room.id).emit('match:ended', { matchId: room.id, results: result })
     rooms.delete(room.id)
+  }
+
+  function finalizeWithRetry(room) {
+    finishRoom(room, io, pool).catch(error => {
+      console.error('Match finalization failed; retrying:', error)
+      if (!room.finished && !room.retryTimer) {
+        room.retryTimer = setTimeout(() => {
+          room.retryTimer = null
+          finalizeWithRetry(room)
+        }, 5000)
+      }
+    })
   }
 
   io.on('connection', socket => {
@@ -236,7 +290,7 @@ export function attachMatchmaking(io, pool) {
       })
 
       if ([...room.players.values()].every(item => item.finishedAt)) {
-        await finishRoom(room, io, pool)
+        finalizeWithRetry(room)
       }
     })
 
@@ -246,9 +300,9 @@ export function attachMatchmaking(io, pool) {
         if (room.players.has(socket.id) && !room.finished) {
           const player = room.players.get(socket.id)
           player.finishedAt = Date.now()
-          player.progress.progress = Math.max(player.progress.progress, 0)
+          player.disconnected = true
           socket.to(room.id).emit('race:player-left', { username: player.username })
-          if ([...room.players.values()].every(item => item.finishedAt)) finishRoom(room, io, pool).catch(console.error)
+          if ([...room.players.values()].every(item => item.finishedAt)) finalizeWithRetry(room)
         }
       }
     })
