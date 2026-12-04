@@ -63,7 +63,7 @@ export default function OnlinePanel() {
     })
     connection.on('match:started', (data: any) => { setMatchStartedAt(data.startedAt || Date.now()); setStatus('playing') })
     connection.on('race:player-progress', (data: any) => setOpponents(current => ({ ...current, [data.username]: data })))
-    connection.on('race:player-left', (data: any) => setOpponents(current => ({ ...current, [data.username]: { left: true } })))
+    connection.on('race:player-left', (data: any) => setOpponents(current => ({ ...current, [data.username]: { left: true, team: data.team } })))
     connection.on('match:ended', (data: any) => {
       const finalResults = data.results || []
       setResults(finalResults)
