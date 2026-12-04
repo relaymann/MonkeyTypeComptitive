@@ -22,6 +22,8 @@ export default function OnlinePanel() {
   const [queuePosition, setQueuePosition] = useState(0)
   const [match, setMatch] = useState<any>(null)
   const [typed, setTyped] = useState('')
+  const [hasFinishedTyping, setHasFinishedTyping] = useState(false)
+  const [finishedTypingAt, setFinishedTypingAt] = useState(0)
   const [opponents, setOpponents] = useState<Record<string, any>>({})
   const [results, setResults] = useState<MatchResult[]>([])
   const [teamResults, setTeamResults] = useState<TeamResult[]>([])
@@ -57,6 +59,8 @@ export default function OnlinePanel() {
       setQueuePosition(0)
       setMatchStartedAt(0)
       setTyped('')
+      setHasFinishedTyping(false)
+      setFinishedTypingAt(0)
       setResults([])
       setTeamResults([])
       setOpponents({})
@@ -121,6 +125,8 @@ export default function OnlinePanel() {
     setResults([])
     setTeamResults([])
     setTyped('')
+    setHasFinishedTyping(false)
+    setFinishedTypingAt(0)
     socket.emit('queue:join', { mode, ranked })
   }
 
@@ -128,14 +134,20 @@ export default function OnlinePanel() {
     socket?.emit('queue:leave')
     setMatch(null)
     setTyped('')
+    setHasFinishedTyping(false)
+    setFinishedTypingAt(0)
     setStatus('connected')
   }
 
   function updateTyped(value: string) {
-    if (!match || status !== 'playing') return
+    if (!match || status !== 'playing' || hasFinishedTyping) return
     const next = value.slice(0, match.prompt.length)
     setTyped(next)
     socket?.emit('race:progress', { typed: next })
+    if (next.length >= match.prompt.length) {
+      setHasFinishedTyping(true)
+      setFinishedTypingAt(Date.now())
+    }
   }
 
   function signOut() {
@@ -145,11 +157,13 @@ export default function OnlinePanel() {
     setPlayer(null)
     setMatch(null)
     setResults([])
+    setHasFinishedTyping(false)
+    setFinishedTypingAt(0)
     setStatus('disconnected')
   }
 
   const correct = match ? typed.split('').filter((char, index) => char === match.prompt[index]).length : 0
-  const elapsedMinutes = matchStartedAt ? Math.max((Date.now() - matchStartedAt) / 60000, 1 / 60) : 1 / 60
+  const elapsedMinutes = matchStartedAt ? Math.max(((finishedTypingAt || Date.now()) - matchStartedAt) / 60000, 1 / 60) : 1 / 60
   const wpm = typed.length ? Math.round((correct / 5) / elapsedMinutes) : 0
   const accuracy = typed.length ? Math.round((correct / typed.length) * 100) : 100
 
@@ -189,8 +203,8 @@ export default function OnlinePanel() {
       <div className="online-match-head"><strong>{match.ranked ? 'RANKED ' : 'CASUAL '}{match.mode === 'team' ? '2V2 TEAM MATCH' : match.mode === 'duel' ? '1V1 DUEL' : 'LIVE RACE'}</strong><span>{status === 'matched' ? 'Starting soon…' : status}</span></div>
       {match.mode === 'team' && <div className="online-team-roster">{['A', 'B'].map(team => <div key={team}><strong>TEAM {team}</strong>{match.players?.filter((item: any) => item.team === team).map((item: any) => <span key={item.username}>{item.username}{item.username === player?.username ? ' · YOU' : ''}</span>)}</div>)}</div>}
       <div className="online-prompt">{match.prompt}</div>
-      {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} placeholder="Type the passage here…" spellCheck={false} />}
-      <div className="online-match-stats"><span>Your speed: {wpm} WPM</span><span>{accuracy}% accuracy</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
+      {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} onPaste={event => event.preventDefault()} disabled={hasFinishedTyping} placeholder={hasFinishedTyping ? 'Finished — waiting for the other players…' : 'Type the passage here…'} spellCheck={false} />}
+      <div className="online-match-stats"><span>{hasFinishedTyping ? 'Finished · ' : 'Your speed: '}{wpm} WPM</span><span>{accuracy}% accuracy</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
       {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}{match.mode === 'team' ? ' · TEAM ' + data.team : ''}</b><span>{data.left ? 'Disconnected · forfeited' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
       {status === 'finished' && match.mode === 'team' && teamResults.map(team => <div className="online-opponent online-team-result" key={team.team}><b>{team.noContest ? 'NO CONTEST' : team.tied ? 'TIE' : team.placement === 1 ? 'WINNER' : 'RUNNER-UP'} · TEAM {team.team}{team.forfeited ? ' · FORFEIT' : ''}</b><span>{team.score} team points · {team.wpm} combined WPM · {team.accuracy}% accuracy · {team.errors} errors</span></div>)}
       {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>{match.mode === 'team' ? 'Team ' + result.team + ' · ' : '#' + result.placement + ' '}{result.username}</b><span>{result.score ?? 0} individual points · {result.wpm} WPM · {result.accuracy}% accuracy{result.ratingDelta !== undefined && match.ranked ? ' · ' + (result.ratingDelta >= 0 ? '+' : '') + result.ratingDelta + ' rating' : ''}</span></div>)}
