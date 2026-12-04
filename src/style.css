@@ -45,3 +45,93 @@
 .ranked-toggle{display:flex;align-items:center;gap:8px;color:#d3dac9;font-size:9px}
 .ranked-toggle input{accent-color:#c3dc83;width:13px;height:13px}
 .ranked-toggle span{color:#858e7c;font:8px 'DM Mono'}
+
+
+/* Monkeytype-inspired focused typing layout */
+:root{
+  color-scheme:dark;
+  --green:#e2b714;
+  --muted:#646669;
+  --panel:#2c2e31;
+  --line:#414448;
+}
+body{background:#323437;color:#d1d0c5;font-family:'DM Mono','Roboto Mono',monospace}
+.shell{max-width:1100px;padding:0 28px}
+.topbar{height:68px;border-bottom:0;justify-content:flex-start;gap:42px}
+.brand{font-family:'DM Mono',monospace;font-size:20px;letter-spacing:-1.2px;color:#d1d0c5}
+.brand-icon{display:none}
+.brand-green,footer b span{color:#e2b714}
+.topbar nav{gap:22px}
+.topbar nav button,.topbar nav a{font-family:'DM Mono',monospace;font-size:12px;color:#929497}
+.topbar nav .nav-active,.topbar nav button:hover,.topbar nav a:hover{color:#e2b714}
+.profile{margin-left:auto;color:#929497}
+.status-dot{background:#e2b714;box-shadow:none}
+.avatar{background:#414448;color:#e2b714}
+main{padding-top:36px}
+.hero,.stats,.section-title,.modes,.content-grid aside,.leaderboard,.prototype-note{display:none!important}
+.content-grid{display:block;max-width:900px;margin:30px auto 0}
+.typing-card{padding:0;background:transparent;border:0;border-radius:0}
+.card-heading{padding-bottom:15px;border-bottom:1px solid #414448}
+.card-heading small{color:#e2b714;font-size:10px;letter-spacing:1px}
+.card-heading h2{font-size:15px;font-weight:400;color:#d1d0c5}
+.controls{gap:10px}
+.durations{background:#2c2e31;border:0;border-radius:5px}
+.durations button{font-size:11px;color:#929497}
+.durations .chosen{background:#e2b714;color:#323437}
+.icon-button{background:#2c2e31;border:0;color:#d1d0c5}
+.settings{justify-content:center;gap:18px;border:0;margin:8px 0 0;padding:10px 0;color:#929497}
+.settings span{font-size:10px;color:#929497}
+.settings b{font-size:11px;color:#d1d0c5}
+.backend-note{background:#2c2e31;border-color:#414448;color:#e2b714;font-size:11px}
+.typing-area{min-height:300px;margin-top:22px;padding:10px 0 34px}
+.metrics{gap:22px;color:#929497;font-size:12px}
+.metrics span:first-child{color:#e2b714}
+.progress{height:2px;background:#414448;margin-top:16px}
+.progress div{background:#e2b714}
+.words{font:20px/1.9 'DM Mono',monospace;color:#646669;letter-spacing:0;margin-top:25px;line-height:2.05}
+.words .correct{color:#d1d0c5}
+.words .incorrect{color:#ca4754;background:transparent;text-decoration:underline}
+.words .cursor{border-left:2px solid #e2b714}
+.typing-area textarea{cursor:text}
+.hint{font-size:11px;color:#929497;bottom:5px}
+.hint kbd{background:#414448;border:0;color:#d1d0c5}
+.result{background:#323437f2}
+.result small{color:#e2b714}
+.result strong{color:#e2b714}
+.result span{color:#d1d0c5}
+.result button,.typing-footer button,.rank-card>button{background:#e2b714;color:#323437;border-radius:4px}
+.typing-footer{border-top:1px solid #414448;color:#929497;padding-top:14px;font-size:11px}
+.typing-footer button{font-size:11px}
+.online-panel{max-width:900px;margin:68px auto 0;background:#2c2e31;border:0;border-radius:5px;padding:20px}
+.online-heading small,.online-account small{color:#e2b714}
+.online-heading h2{font-size:18px;font-weight:400}
+.online-heading p,.online-queue p,.online-leaderboard>p{color:#929497}
+.connection-state{border-radius:3px}
+.online-auth input,.online-match textarea{background:#323437;border:1px solid #414448;color:#d1d0c5;border-radius:3px;font:12px 'DM Mono',monospace}
+.online-auth input:focus,.online-match textarea:focus{border-color:#e2b714}
+.online-tabs{background:#323437;border:0;border-radius:3px}
+.online-tabs button{font:11px 'DM Mono',monospace}
+.online-tabs button.active{background:#e2b714;color:#323437}
+.online-primary{background:#e2b714;color:#323437;border-radius:3px;font:11px 'DM Mono',monospace}
+.online-account,.online-match,.online-leaderboard{background:#323437;border-color:#414448;border-radius:3px}
+.online-queue{border-color:#414448}
+.online-match-head strong{color:#e2b714}
+.online-prompt{color:#d1d0c5}
+.online-opponent{border-color:#414448}
+.ranked-toggle{font-family:'DM Mono',monospace}
+.ranked-toggle input{accent-color:#e2b714}
+footer{border-color:#414448;color:#929497}
+footer b{color:#d1d0c5}
+@media(max-width:700px){
+ .shell{padding:0 16px}
+ .topbar{height:60px;gap:0;justify-content:space-between}
+ .brand{font-size:17px}
+ .profile{gap:6px}
+ main{padding-top:20px}
+ .content-grid{margin-top:18px}
+ .card-heading{align-items:center}
+ .settings{gap:10px;flex-wrap:wrap}
+ .typing-area{min-height:290px}
+ .words{font-size:17px;line-height:2}
+ .online-panel{margin-top:48px;padding:15px}
+}
