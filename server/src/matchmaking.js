@@ -196,13 +196,14 @@ export function attachMatchmaking(io, pool) {
     }
     const teams = room.mode === 'team' ? ['A', 'B'].map(id => {
       const members = players.filter(player => player.team === id)
-      const active = members.filter(player => !player.disconnected)
+      const typed = members.reduce((sum, player) => sum + player.progress.typedLength, 0)
+      const score = members.reduce((sum, player) => sum + player.progress.typedLength - player.progress.errors, 0)
       return {
         id, players: members,
-        score: active.reduce((sum, player) => sum + player.progress.typedLength - player.progress.errors, 0),
-        typed: active.reduce((sum, player) => sum + player.progress.typedLength, 0),
-        wpm: active.reduce((sum, player) => sum + player.progress.wpm, 0),
-        accuracy: active.reduce((sum, player) => sum + player.progress.typedLength, 0) ? (active.reduce((sum, player) => sum + player.progress.typedLength - player.progress.errors, 0) / active.reduce((sum, player) => sum + player.progress.typedLength, 0)) * 100 : 100,
+        score,
+        typed,
+        wpm: members.reduce((sum, player) => sum + player.progress.wpm, 0),
+        accuracy: typed ? (score / typed) * 100 : 100,
         errors: members.reduce((sum, player) => sum + player.progress.errors, 0),
         forfeited: members.some(player => player.disconnected)
       }
@@ -405,7 +406,13 @@ export function attachMatchmaking(io, pool) {
         if (room.players.has(socket.id) && !room.finished) {
           const player = room.players.get(socket.id)
           if (!player.finishedAt) {
-            player.finishedAt = Date.now()
+            const disconnectedAt = Date.now()
+            if (room.startedAt) {
+              const elapsedMinutes = Math.max((disconnectedAt - room.startedAt) / 60_000, 1 / 60)
+              const correctCharacters = Math.max(0, player.progress.typedLength - player.progress.errors)
+              player.progress.wpm = Math.round((correctCharacters / 5) / elapsedMinutes)
+            }
+            player.finishedAt = disconnectedAt
             player.disconnected = true
             socket.to(room.id).emit('race:player-left', { username: player.username, team: player.team })
           }
