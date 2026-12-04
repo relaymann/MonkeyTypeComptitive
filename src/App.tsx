@@ -19,6 +19,7 @@ export default function App() {
   const [started, setStarted] = useState(false)
   const [remaining, setRemaining] = useState(30)
   const [finished, setFinished] = useState(false)
+  const [ranked, setRanked] = useState(true)
 
   const target = useMemo(() => (passages[passageIndex] + ' ').repeat(4).trim(), [passageIndex])
   const correct = typed.split('').filter((char, index) => char === target[index]).length
