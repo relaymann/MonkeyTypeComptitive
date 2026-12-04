@@ -9,11 +9,13 @@ A competitive typing arena inspired by Monkeytype, with solo practice and a sepa
 - WPM, accuracy, errors, and progress calculations
 - Player registration and sign-in with bcrypt password hashing
 - JWT-authenticated Socket.IO connections
-- Live 1v1 and race matchmaking
+- Live 1v1, 2v2 team, and race matchmaking
 - Server-calculated typing progress and match results
 - PostgreSQL persistence for players, ratings, and completed matches
-- Separate ranked and casual queues
-- Race lobbies collect up to eight players for a short join window; 1v1 duels pair immediately
+- Separate ranked and casual queues, including 2v2 team queues
+- 2v2 teams type the same passage independently; team points and WPM are summed from both teammates, with individual accuracy and WPM retained
+- Ranked 2v2 applies the same team rating change to both teammates; casual 2v2 never changes ratings
+- Race lobbies collect up to eight players for a short join window; 1v1 duels pair immediately; 2v2 matches start when four players are queued
 - Persistent Elo-style rating changes after ranked matches (new accounts start at 1000)
 - Global leaderboard ordered by competitive rating
 
