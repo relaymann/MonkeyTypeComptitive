@@ -35,10 +35,18 @@ function scoreProgress(text, typed, startedAt) {
 }
 
 export function attachMatchmaking(io, pool) {
+  function broadcastQueue(mode, ranked) {
+    const entries = queues[mode][ranked ? 'ranked' : 'casual']
+    for (const entry of entries) {
+      io.to(entry.socketId).emit('queue:update', { mode, ranked, position: entries.length, required: mode === 'team' ? 4 : mode === 'duel' ? 2 : 2 })
+    }
+  }
+
   function removeFromQueues(socketId) {
     for (const mode of Object.keys(queues)) {
       for (const type of ['ranked', 'casual']) {
         queues[mode][type] = queues[mode][type].filter(entry => entry.socketId !== socketId)
+        broadcastQueue(mode, type === 'ranked')
       }
     }
   }
@@ -333,22 +341,27 @@ export function attachMatchmaking(io, pool) {
       }
       queue.push({ socketId: socket.id, playerId: identity.sub, username: identity.username })
       socket.emit('queue:joined', { mode, ranked, position: queue.length })
+      broadcastQueue(mode, ranked)
 
       if (mode === 'team' && queue.length >= 4) {
         await startMatch(mode, ranked, queue.splice(0, 4))
+        broadcastQueue(mode, ranked)
       } else if (mode === 'duel' && queue.length >= 2) {
         await startMatch(mode, ranked, queue.splice(0, 2))
+        broadcastQueue(mode, ranked)
       } else if (mode === 'race' && queue.length >= 2) {
         const queueKey = mode + ':' + (ranked ? 'ranked' : 'casual')
         if (queue.length >= 8) {
           clearTimeout(queueTimers.get(queueKey))
           queueTimers.delete(queueKey)
           await startMatch(mode, ranked, queue.splice(0, 8))
+          broadcastQueue(mode, ranked)
         } else if (!queueTimers.has(queueKey)) {
           const timer = setTimeout(async () => {
             queueTimers.delete(queueKey)
             const waiting = queues[mode][ranked ? 'ranked' : 'casual']
             if (waiting.length >= 2) await startMatch(mode, ranked, waiting.splice(0, Math.min(waiting.length, 8)))
+            broadcastQueue(mode, ranked)
           }, 5000)
           queueTimers.set(queueKey, timer)
         }
