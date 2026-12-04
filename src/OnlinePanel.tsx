@@ -49,6 +49,7 @@ export default function OnlinePanel() {
     connection.on('connect', () => setStatus('connected'))
     connection.on('connect_error', () => setStatus('offline'))
     connection.on('queue:joined', (data: any) => { setQueuePosition(data.position || 0); setStatus('searching') })
+    connection.on('queue:update', (data: any) => { if (data.mode === 'team') setQueuePosition(data.position || 0) })
     connection.on('queue:left', () => { setQueuePosition(0); setStatus('connected') })
     connection.on('queue:error', (data: any) => { setStatus('error'); setAuthError(data.error || 'Queue error') })
     connection.on('match:found', (data: any) => {
