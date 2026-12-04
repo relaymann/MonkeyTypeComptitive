@@ -186,7 +186,7 @@ export default function OnlinePanel() {
     </div>
 
     {match && <div className="online-match">
-      <div className="online-match-head"><strong>{match.ranked ? 'RANKED ' : 'CASUAL '}{match.mode === 'duel' ? '1v1 DUEL' : 'LIVE RACE'}</strong><span>{status === 'matched' ? 'Starting soon…' : status}</span></div>
+      <div className="online-match-head"><strong>{match.ranked ? 'RANKED ' : 'CASUAL '}{match.mode === 'team' ? '2V2 TEAM MATCH' : match.mode === 'duel' ? '1V1 DUEL' : 'LIVE RACE'}</strong><span>{status === 'matched' ? 'Starting soon…' : status}</span></div>
       {match.mode === 'team' && <div className="online-team-roster">{['A', 'B'].map(team => <div key={team}><strong>TEAM {team}</strong>{match.players?.filter((item: any) => item.team === team).map((item: any) => <span key={item.username}>{item.username}{item.username === player?.username ? ' · YOU' : ''}</span>)}</div>)}</div>}
       <div className="online-prompt">{match.prompt}</div>
       {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} placeholder="Type the passage here…" spellCheck={false} />}
