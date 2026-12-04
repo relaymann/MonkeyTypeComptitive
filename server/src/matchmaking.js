@@ -190,6 +190,9 @@ export function attachMatchmaking(io, pool) {
       }
     }) : []
     const ratingDeltas = new Map()
+    const teamPlacements = new Map()
+    let teamTied = false
+    let bothTeamsForfeited = false
     let standings
 
     if (room.mode === 'team') {
@@ -201,6 +204,9 @@ export function attachMatchmaking(io, pool) {
       const teamB = teams.find(team => team.id === 'B')
       const bothForfeit = teamA.forfeited && teamB.forfeited
       const tied = !teamA.forfeited && !teamB.forfeited && teamA.score === teamB.score && teamA.wpm === teamB.wpm && teamA.accuracy === teamB.accuracy
+      teamTied = tied
+      bothTeamsForfeited = bothForfeit
+      teams.forEach((team, index) => teamPlacements.set(team.id, tied || bothForfeit ? 1 : index + 1))
       for (const team of teams) {
         const won = team === teams[0] && !tied
         const actual = team.forfeited ? 0 : tied ? 0.5 : won ? 1 : 0
@@ -276,7 +282,7 @@ export function attachMatchmaking(io, pool) {
       ratingDelta: ratingDeltas.get(row.player.playerId) || 0,
       disconnected: row.player.disconnected
     }))
-    ioRef.to(room.id).emit('match:ended', { matchId: room.id, mode: room.mode, teams: teams.map(team => ({ team: team.id, score: team.score, wpm: team.wpm, accuracy: Math.round(team.accuracy * 100) / 100, errors: team.errors, forfeited: team.forfeited })), results: result })
+    ioRef.to(room.id).emit('match:ended', { matchId: room.id, mode: room.mode, teams: teams.map(team => ({ team: team.id, placement: teamPlacements.get(team.id) || 1, tied: teamTied, noContest: bothTeamsForfeited, score: team.score, wpm: team.wpm, accuracy: Math.round(team.accuracy * 100) / 100, errors: team.errors, forfeited: team.forfeited })), results: result })
     rooms.delete(room.id)
     for (const player of room.players.values()) reservedPlayers.delete(player.playerId)
   }
