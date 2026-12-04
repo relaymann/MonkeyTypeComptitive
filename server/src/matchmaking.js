@@ -161,7 +161,7 @@ export function attachMatchmaking(io, pool) {
       let expectedTotal = 0
       let actualTotal = 0
       let opponents = 0
-      if (room.ranked && standings.length > 1 && !player.disconnected) {
+      if (room.ranked && standings.length > 1) {
         for (let otherIndex = 0; otherIndex < standings.length; otherIndex += 1) {
           if (otherIndex === index) continue
           const opponent = standings[otherIndex]
@@ -208,7 +208,7 @@ export function attachMatchmaking(io, pool) {
       accuracy: player.progress.accuracy,
       errors: player.progress.errors,
       placement: index + 1,
-      rating: player.rating + (ratingDeltas.get(player.playerId) || 0),
+      rating: Math.max(0, player.rating + (ratingDeltas.get(player.playerId) || 0)),
       ratingDelta: ratingDeltas.get(player.playerId) || 0,
       disconnected: player.disconnected
     }))
