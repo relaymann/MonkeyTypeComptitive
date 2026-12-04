@@ -99,7 +99,7 @@ export default function App() {
       </nav>
       <div className="header-right"><button aria-label="Toggle theme" onClick={()=>setLight(v=>!v)}>{light?<Moon/>:<Sun/>}</button><button onClick={()=>setOnlineOpen(true)} aria-label="Account"><UserRound/></button></div>
     </header>
-    {onlineOpen?<main className="online-page"><div className="online-title"><small>COMPETITIVE MODE</small><h1>Race the world.</h1><p>Find a live race or challenge one player in a ranked duel.</p></div><OnlinePanel/></main>:<main className="test-page">
+    {onlineOpen?<main className="online-page"><div className="online-title"><small>COMPETITIVE MODE</small><h1>Race the world.</h1><p>Choose a live race, 1v1 duel, or 2v2 team match.</p></div><OnlinePanel/></main>:<main className="test-page">
       <div className="config">
         <div className="config-modes">
           <button disabled={mode==='quote'} className={punctuation?'on':''} onClick={()=>{setPunctuation(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers));setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration)}}>punctuation</button>
