@@ -104,6 +104,11 @@ export function attachMatchmaking(io, pool) {
 
     rooms.set(room.id, room)
     for (const player of room.players.values()) {
+      if (!io.sockets.sockets.has(player.socketId)) {
+        player.disconnected = true
+        player.finishedAt = Date.now()
+        continue
+      }
       io.to(player.socketId).emit('match:found', {
         matchId: room.id,
         mode,
@@ -127,7 +132,8 @@ export function attachMatchmaking(io, pool) {
         room.startRetryTimer = setTimeout(beginMatch, 5000)
       }
     }
-    room.countdownTimer = setTimeout(beginMatch, 3000)
+    if ([...room.players.values()].every(player => player.finishedAt)) finalizeWithRetry(room)
+    else room.countdownTimer = setTimeout(beginMatch, 3000)
   }
 
   async function startMatch(mode, ranked, selected) {
