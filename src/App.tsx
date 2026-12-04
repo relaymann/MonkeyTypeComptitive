@@ -84,7 +84,7 @@ export default function App() {
     </header>
     <main className="monkey-main">
       <div className="monkey-settings">
-        <div className="setting-cluster"><span>time</span>{([15, 30, 60] as Duration[]).map(value => <button key={value} className={duration === value ? 'active' : ''} onClick={() => { setDuration(value); setRemaining(value); reset() }}>{value}</button>)}</div>
+        <div className="setting-cluster"><span>time</span>{([15, 30, 60] as Duration[]).map(value => <button key={value} className={duration === value ? 'active' : ''} onClick={() => { setDuration(value); reset(); setRemaining(value) }}>{value}</button>)}</div>
         <i/>
         <div className="setting-cluster"><span>language</span><button className="active">english</button></div>
         <i/>
