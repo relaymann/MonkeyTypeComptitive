@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS players (
 
 CREATE TABLE IF NOT EXISTS matches (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  mode VARCHAR(12) NOT NULL CHECK (mode IN ('race', 'duel')),
+  mode VARCHAR(12) NOT NULL CHECK (mode IN ('race', 'duel', 'team')),
   prompt TEXT NOT NULL,
   ranked BOOLEAN NOT NULL DEFAULT FALSE,
   status VARCHAR(12) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed', 'abandoned')),
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS match_players (
   placement INTEGER,
   rating_before INTEGER NOT NULL DEFAULT 1000,
   rating_delta INTEGER NOT NULL DEFAULT 0,
+  team_id VARCHAR(1),
   finished_at TIMESTAMPTZ,
   PRIMARY KEY (match_id, player_id)
 );
@@ -39,6 +40,9 @@ CREATE INDEX IF NOT EXISTS matches_created_at_idx ON matches(created_at DESC);
 ALTER TABLE players ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 1000;
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
+ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_mode_check;
+ALTER TABLE matches ADD CONSTRAINT matches_mode_check CHECK (mode IN ('race', 'duel', 'team'));
+ALTER TABLE match_players ADD COLUMN IF NOT EXISTS team_id VARCHAR(1);
 ALTER TABLE match_players ADD COLUMN IF NOT EXISTS rating_before INTEGER NOT NULL DEFAULT 1000;
 ALTER TABLE match_players ADD COLUMN IF NOT EXISTS rating_delta INTEGER NOT NULL DEFAULT 0;
 
