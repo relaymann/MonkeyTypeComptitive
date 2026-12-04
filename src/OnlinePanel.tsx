@@ -28,9 +28,18 @@ export default function OnlinePanel() {
   useEffect(() => {
     if (!token) return
     fetch(SERVER_URL + '/api/auth/me', { headers: { Authorization: 'Bearer ' + token } })
-      .then(response => response.ok ? response.json() : Promise.reject())
-      .then(data => setPlayer(data.player))
-      .catch(() => { localStorage.removeItem('mtc_token'); setToken(''); setPlayer(null) })
+      .then(response => {
+        if (response.status === 401) {
+          localStorage.removeItem('mtc_token')
+          setToken('')
+          setPlayer(null)
+          return null
+        }
+        if (!response.ok) throw new Error('Could not verify the saved session.')
+        return response.json()
+      })
+      .then(data => { if (data?.player) setPlayer(data.player) })
+      .catch(() => setStatus('offline'))
     const connection = io(SERVER_URL, { auth: { token } })
     setSocket(connection)
     connection.on('connect', () => setStatus('connected'))
@@ -156,7 +165,7 @@ export default function OnlinePanel() {
       <div className="online-prompt">{match.prompt}</div>
       {status === 'playing' && <textarea autoFocus value={typed} onChange={event => updateTyped(event.target.value)} placeholder="Type the passage here…" spellCheck={false} />}
       <div className="online-match-stats"><span>Your speed: {wpm} estimated WPM</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
-      {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}</b><span>{data.left ? 'Disconnected' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
+      {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}</b><span>{data.left ? 'Disconnected · eliminated' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
       {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>#{result.placement} {result.username}</b><span>{result.wpm} WPM · {result.accuracy}% accuracy</span></div>)}
     </div>}
 
