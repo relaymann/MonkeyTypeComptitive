@@ -224,3 +224,32 @@ body{background:#323437!important;color:#d1d0c5!important;font-family:'DM Mono',
  .monkey-competition .online-panel{padding:14px}
  .competition-heading h2{font-size:15px}
 }
+
+
+/* Extra Monkeytype-style test controls and theme */
+.monkey-header-actions{display:flex;align-items:center;gap:17px;margin-left:auto}
+.theme-toggle{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:4px;background:transparent;color:#929497;cursor:pointer}
+.theme-toggle:hover{color:#e2b714;background:#414448}
+.monkey-settings .modifiers{gap:12px}
+.monkey-settings .modifiers button{font-size:10px}
+.monkey-settings .modifiers button.active{color:#e2b714}
+.monkey-test-meta{font-variant-numeric:tabular-nums}
+.monkey-typing-area .words{line-height:2.15;word-spacing:1px}
+.monkey-test-footer button:first-child{width:28px;height:28px;justify-content:center;border-radius:4px}
+.monkey-test-footer button:first-child:hover{background:#414448;color:#e2b714}
+.monkey-shell.light-theme{background:#f2f2ec;color:#646669}
+.light-theme .monkey-topbar .brand,.light-theme .monkey-footer b{color:#646669}
+.light-theme .monkey-nav button,.light-theme .monkey-nav a,.light-theme .monkey-account,.light-theme .monkey-settings,.light-theme .setting-cluster>span,.light-theme .setting-cluster button,.light-theme .monkey-test-meta,.light-theme .monkey-online-prompt,.light-theme .monkey-test-footer{color:#929497}
+.light-theme .monkey-nav button.nav-active,.light-theme .setting-cluster button.active,.light-theme .monkey-nav button:hover,.light-theme .monkey-nav a:hover,.light-theme .monkey-account:hover{color:#d5a900}
+.light-theme .monkey-typing-area .words{color:#b7b8ae}
+.light-theme .monkey-typing-area .words .correct{color:#646669}
+.light-theme .monkey-typing-area .words .incorrect{color:#ca4754}
+.light-theme .monkey-typing-area .words .cursor{border-color:#d5a900}
+.light-theme .monkey-test-footer,.light-theme .competition-heading,.light-theme .monkey-footer{border-color:#d5d6ce}
+.light-theme .competition-heading h2,.light-theme .monkey-footer b{color:#646669}
+.light-theme .competition-heading p,.light-theme .competition-heading small{color:#929497}
+.light-theme .monkey-competition .online-panel{background:#e7e8e0}
+.light-theme .monkey-competition .online-account,.light-theme .monkey-competition .online-match,.light-theme .monkey-competition .online-leaderboard,.light-theme .monkey-competition .online-auth input,.light-theme .monkey-competition .online-match textarea,.light-theme .monkey-competition .online-tabs{background:#f2f2ec;color:#646669}
+.light-theme .monkey-competition .online-heading h2,.light-theme .monkey-competition .online-match-head strong{color:#646669}
+.light-theme .monkey-competition .online-heading p,.light-theme .monkey-competition .online-queue p{color:#929497}
+@media(max-width:650px){.monkey-header-actions{gap:5px}.monkey-settings .modifiers{width:100%;justify-content:flex-start}.monkey-settings .modifiers button{font-size:10px}}
