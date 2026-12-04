@@ -9,6 +9,7 @@ const passages = [
 const queues = { race: { ranked: [], casual: [] }, duel: { ranked: [], casual: [] } }
 const rooms = new Map()
 const queueTimers = new Map()
+const reservedPlayers = new Set()
 const MAX_MATCH_MS = 90_000
 
 function passage() {
@@ -128,6 +129,7 @@ export function attachMatchmaking(io, pool) {
   }
 
   async function startMatch(mode, ranked, selected) {
+    for (const entry of selected) reservedPlayers.add(entry.playerId)
     try {
       await createRoom(mode, selected, ranked)
       for (const entry of selected) {
@@ -138,6 +140,7 @@ export function attachMatchmaking(io, pool) {
         }
       }
     } catch (error) {
+      for (const entry of selected) reservedPlayers.delete(entry.playerId)
       for (const entry of selected) io.to(entry.socketId).emit('queue:error', { error: 'Could not create a match. Please try again.' })
       console.error('Match creation failed:', error)
     }
@@ -214,6 +217,7 @@ export function attachMatchmaking(io, pool) {
     }))
     ioRef.to(room.id).emit('match:ended', { matchId: room.id, results: result })
     rooms.delete(room.id)
+    for (const player of room.players.values()) reservedPlayers.delete(player.playerId)
   }
 
   function finalizeWithRetry(room) {
@@ -238,6 +242,12 @@ export function attachMatchmaking(io, pool) {
         return
       }
       removeFromQueues(socket.id)
+      const alreadyQueued = Object.values(queues).some(modeQueues => Object.values(modeQueues).some(entries => entries.some(entry => entry.playerId === identity.sub)))
+      const alreadyPlaying = reservedPlayers.has(identity.sub) || [...rooms.values()].some(room => [...room.players.values()].some(player => player.playerId === identity.sub))
+      if (alreadyQueued || alreadyPlaying) {
+        socket.emit('queue:error', { error: 'This account is already queued or in a match.' })
+        return
+      }
       const ranked = payload?.ranked === true
       const queue = queues[mode][ranked ? 'ranked' : 'casual']
       if (queue.some(entry => entry.playerId === identity.sub)) {
