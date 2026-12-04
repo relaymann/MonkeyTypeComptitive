@@ -17,7 +17,7 @@ export default function App() {
   const [passageIndex, setPassageIndex] = useState(0)
   const [typed, setTyped] = useState('')
   const [started, setStarted] = useState(false)
-  const [remaining, setRemaining] = useState<Duration>(30)
+  const [remaining, setRemaining] = useState<number>(30)
   const [finished, setFinished] = useState(false)
 
   const target = useMemo(() => (passages[passageIndex] + ' ').repeat(4).trim(), [passageIndex])
@@ -31,7 +31,7 @@ export default function App() {
 
   useEffect(() => {
     if (!started || complete || remaining <= 0) return
-    const timer = window.setInterval(() => setRemaining(value => Math.max(0, value - 1) as Duration), 1000)
+    const timer = window.setInterval(() => setRemaining(value => Math.max(0, value - 1)), 1000)
     return () => window.clearInterval(timer)
   }, [started, complete, remaining])
 
