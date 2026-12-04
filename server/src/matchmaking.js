@@ -150,6 +150,7 @@ export function attachMatchmaking(io, pool) {
     try {
       await createRoom(mode, selected, ranked)
       const room = [...rooms.values()].find(candidate => selected.every(entry => candidate.players.has(entry.socketId)))
+      const disconnectedPlayers = []
       for (const entry of selected) {
         const target = io.sockets.sockets.get(entry.socketId)
         const player = room?.players.get(entry.socketId)
@@ -157,9 +158,10 @@ export function attachMatchmaking(io, pool) {
         else if (player && !player.finishedAt) {
           player.disconnected = true
           player.finishedAt = Date.now()
-          io.to(room.id).emit('race:player-left', { username: player.username, team: player.team })
+          disconnectedPlayers.push(player)
         }
       }
+      if (room) for (const player of disconnectedPlayers) io.to(room.id).emit('race:player-left', { username: player.username, team: player.team })
       if (room && [...room.players.values()].every(player => player.finishedAt)) {
         clearTimeout(room.countdownTimer)
         finalizeWithRetry(room)
