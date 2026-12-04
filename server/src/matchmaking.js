@@ -91,10 +91,10 @@ export function attachMatchmaking(io, pool) {
       })
     }
 
-    room.timer = setTimeout(() => finishRoom(room, io, pool).catch(error => console.error('Match finalization failed:', error)), MAX_MATCH_MS)
     setTimeout(() => {
       if (room.finished) return
       room.startedAt = Date.now()
+      room.timer = setTimeout(() => finishRoom(room, io, pool).catch(error => console.error('Match finalization failed:', error)), MAX_MATCH_MS)
       io.to(room.id).emit('match:started', { startedAt: room.startedAt, durationMs: MAX_MATCH_MS })
     }, 3000)
   }
