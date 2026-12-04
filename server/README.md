@@ -31,7 +31,7 @@ Successful authentication returns a bearer token and public player profile. Pass
 Connect to the server with Socket.IO and pass the JWT as `auth: { token }`.
 
 Client to server:
-- `queue:join` with `{ "mode": "race" | "duel", "ranked": true | false }`
+- `queue:join` with `{ "mode": "race" | "duel" | "team", "ranked": true | false }`
 - `queue:leave`
 - `race:progress` with `{ "typed": "the complete text typed so far" }`
 
@@ -45,4 +45,4 @@ Server to client:
 - `race:player-left`
 - `match:ended` with persisted standings and rating changes
 
-The server calculates scores from the passage and elapsed server time; it does not trust client-supplied WPM. Ranked and casual queues are separated. Ranked matches update a persistent 1000-starting rating using an Elo-style calculation; casual matches do not change rating. Queue state is currently in memory, so use a single server instance until a shared queue adapter is added. Reconnect recovery, rate limiting, email verification, and production anti-cheat are not implemented yet. A basic typing-burst ceiling is applied server-side.
+For `team` mode, four players are balanced into two teams by rating; each player types independently, team points (correct characters) and WPM are summed, and both teammates receive the same ranked rating change. Casual team matches never change ratings. The server calculates scores from the passage and elapsed server time; it does not trust client-supplied WPM. Ranked and casual queues are separated. Ranked 1v1 matches update individual ratings; ranked 2v2 compares team-average ratings and applies one shared Elo-style change to both teammates. Ratings start at 1000; casual matches do not change rating. Queue state is currently in memory, so use a single server instance until a shared queue adapter is added. Reconnect recovery, rate limiting, email verification, and production anti-cheat are not implemented yet. A basic typing-burst ceiling is applied server-side.
