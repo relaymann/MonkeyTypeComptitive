@@ -159,6 +159,15 @@ export function attachMatchmaking(io, pool) {
     if (room.finished || room.finalizing) return
     room.finalizing = true
     const players = [...room.players.values()]
+    const endedAt = Date.now()
+    for (const player of players) {
+      if (room.startedAt && !player.disconnected) {
+        const stopAt = player.finishedAt || endedAt
+        const elapsedMinutes = Math.max((stopAt - room.startedAt) / 60_000, 1 / 60)
+        const correctCharacters = Math.max(0, player.progress.typedLength - player.progress.errors)
+        player.progress.wpm = Math.round((correctCharacters / 5) / elapsedMinutes)
+      }
+    }
     const teams = room.mode === 'team' ? ['A', 'B'].map(id => {
       const members = players.filter(player => player.team === id)
       const active = members.filter(player => !player.disconnected)
