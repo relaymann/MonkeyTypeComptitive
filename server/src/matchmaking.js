@@ -69,7 +69,7 @@ export function attachMatchmaking(io, pool) {
         progress: { typedLength: 0, wpm: 0, accuracy: 100, errors: 0, progress: 0 },
         finishedAt: null,
         disconnected: false,
-        team: mode === 'team' ? (room.players.size < 2 ? 'A' : 'B') : null
+        team: null
       })
     }
 
@@ -82,6 +82,14 @@ export function attachMatchmaking(io, pool) {
       )
       const ratings = new Map(ratingResult.rows.map(row => [row.id, Number(row.rating)]))
       for (const player of room.players.values()) player.rating = ratings.get(player.playerId) ?? 1000
+      if (mode === 'team') {
+        const tieBreak = new Map([...room.players.values()].map(player => [player.playerId, Math.random()]))
+        const balanced = [...room.players.values()].sort((a, b) => b.rating - a.rating || tieBreak.get(a.playerId) - tieBreak.get(b.playerId))
+        balanced[0].team = 'A'
+        balanced[3].team = 'A'
+        balanced[1].team = 'B'
+        balanced[2].team = 'B'
+      }
 
       const dbMatch = await client.query(
         'INSERT INTO matches (mode, prompt, status, ranked) VALUES ($1, $2, $3, $4) RETURNING id',
