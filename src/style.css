@@ -5,3 +5,5 @@
 .online-team-roster{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.online-team-roster>div{display:flex;flex-direction:column;gap:7px;padding:12px;background:#323437;border:1px solid #414448;border-radius:3px}.online-team-roster strong{font-size:10px;color:var(--main);letter-spacing:.08em}.online-team-roster span{font-size:11px;color:#929497}.online-team-result{border-left:2px solid var(--main)!important}.online-tabs button{white-space:nowrap}@media(max-width:520px){.online-team-roster{gap:7px}.online-team-roster>div{padding:9px}.online-tabs{gap:4px!important}.online-tabs button{padding:8px 6px!important;font-size:10px}}
 
 .online-queue-wait{font-size:11px;color:var(--main);margin:12px 0}
+
+.light .online-team-roster>div{background:#f5f5f1;border-color:#deded8}
