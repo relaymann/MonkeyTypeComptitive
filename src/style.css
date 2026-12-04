@@ -135,3 +135,92 @@ footer b{color:#d1d0c5}
  .words{font-size:17px;line-height:2}
  .online-panel{margin-top:48px;padding:15px}
 }
+
+
+/* Focused Monkeytype-inspired interface */
+:root{--green:#e2b714;--line:#414448}
+body{background:#323437!important;color:#d1d0c5!important;font-family:'DM Mono','Roboto Mono',monospace!important}
+.shell.monkey-shell{max-width:1100px;padding:0 28px}
+.monkey-topbar{height:66px;display:flex;justify-content:flex-start;gap:42px;border:0;border-bottom:0}
+.monkey-topbar .brand{font-family:'DM Mono',monospace;font-size:20px;letter-spacing:-1px;color:#d1d0c5;gap:9px}
+.monkey-topbar .brand>svg{color:#e2b714}
+.monkey-topbar .brand-green{color:#e2b714}
+.monkey-nav{display:flex;align-items:center;gap:23px;flex:1}
+.monkey-nav button,.monkey-nav a,.monkey-account{border:0;background:none;text-decoration:none;color:#929497;font:12px 'DM Mono',monospace;padding:8px 0}
+.monkey-nav button.nav-active,.monkey-nav button:hover,.monkey-nav a:hover,.monkey-account:hover{color:#e2b714}
+.monkey-account{margin-left:auto}
+.monkey-main{padding-top:40px}
+.monkey-settings{display:flex;align-items:center;justify-content:center;gap:18px;margin:0 auto 48px;color:#929497}
+.setting-cluster{display:flex;align-items:center;gap:13px}
+.setting-cluster>span{font:10px 'DM Mono';color:#929497}
+.setting-cluster button{border:0;background:none;padding:4px 0;color:#929497;font:11px 'DM Mono'}
+.setting-cluster button.active,.setting-cluster button:hover{color:#e2b714}
+.monkey-settings>i{width:1px;height:16px;background:#505357}
+.monkey-test{max-width:900px;margin:0 auto}
+.monkey-test-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px;color:#929497;font:11px 'DM Mono'}
+.mode-indicator{display:flex;align-items:center;gap:8px}
+.mode-indicator b{width:7px;height:7px;background:#e2b714;border-radius:50%}
+.monkey-stats{display:flex;gap:18px}
+.monkey-stats span{display:flex;align-items:center;gap:5px}
+.monkey-stats span:first-child{color:#e2b714}
+.monkey-typing-area{min-height:260px;margin:0;padding:0 0 30px;cursor:text}
+.monkey-typing-area .words{font:20px/2.05 'DM Mono','Roboto Mono',monospace;color:#646669;letter-spacing:0;margin:0;overflow-wrap:anywhere}
+.monkey-typing-area .words .correct{color:#d1d0c5}
+.monkey-typing-area .words .incorrect{color:#ca4754;background:transparent;text-decoration:underline;text-decoration-color:#ca4754}
+.monkey-typing-area .words .cursor{border-left:2px solid #e2b714;margin-left:-2px}
+.monkey-typing-area textarea{position:absolute;inset:0;width:100%;height:100%;opacity:0;resize:none;border:0;outline:0}
+.monkey-hint{position:absolute;bottom:5px;left:0;color:#929497;font:11px 'DM Mono';pointer-events:none}
+.monkey-test-footer{display:flex;align-items:center;justify-content:center;gap:20px;color:#929497;font:10px 'DM Mono';padding:13px 0;border-top:1px solid #414448}
+.monkey-test-footer button{display:flex;align-items:center;gap:6px;border:0;background:none;color:#929497;padding:5px}
+.monkey-test-footer button:hover{color:#e2b714}
+.monkey-result{background:#323437f5}
+.monkey-result small{color:#e2b714}
+.monkey-result strong{color:#e2b714}
+.monkey-result button{background:none;color:#e2b714}
+.monkey-online-prompt{max-width:900px;margin:45px auto 0;display:flex;align-items:center;justify-content:space-between;color:#929497;font:11px 'DM Mono'}
+.monkey-online-prompt button{display:flex;align-items:center;gap:8px;border:0;background:none;color:#e2b714;font:11px 'DM Mono'}
+.monkey-competition{max-width:900px;margin:75px auto 0}
+.competition-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #414448;padding-bottom:17px}
+.competition-heading small{font:9px 'DM Mono';letter-spacing:1.2px;color:#e2b714}
+.competition-heading h2{font:18px 'DM Mono';font-weight:400;margin:7px 0}
+.competition-heading p{font:11px 'DM Mono';color:#929497;margin:0}
+.competition-icons{display:flex;gap:12px;color:#e2b714}
+.monkey-competition .online-panel{margin:18px 0 0;max-width:none;background:#2c2e31;border:0;border-radius:4px;padding:20px}
+.monkey-competition .online-heading small,.monkey-competition .online-account small{color:#e2b714}
+.monkey-competition .online-heading h2{font:17px 'DM Mono';font-weight:400}
+.monkey-competition .online-heading p,.monkey-competition .online-queue p,.monkey-competition .online-leaderboard>p{color:#929497}
+.monkey-competition .online-auth input,.monkey-competition .online-match textarea{background:#323437;border:1px solid #414448;color:#d1d0c5;border-radius:3px;font:11px 'DM Mono'}
+.monkey-competition .online-auth input:focus,.monkey-competition .online-match textarea:focus{border-color:#e2b714}
+.monkey-competition .online-tabs{background:#323437;border:0;border-radius:3px}
+.monkey-competition .online-tabs button{font:10px 'DM Mono'}
+.monkey-competition .online-tabs button.active{background:#e2b714;color:#323437}
+.monkey-competition .online-primary{background:#e2b714;color:#323437;border-radius:3px;font:10px 'DM Mono'}
+.monkey-competition .online-account,.monkey-competition .online-match,.monkey-competition .online-leaderboard{background:#323437;border-color:#414448;border-radius:3px}
+.monkey-competition .online-queue{border-color:#414448}
+.monkey-competition .online-match-head strong{color:#e2b714}
+.monkey-competition .online-prompt{color:#d1d0c5}
+.monkey-competition .online-opponent{border-color:#414448}
+.monkey-footer{border-color:#414448;margin-top:55px;color:#929497;font:9px 'DM Mono'}
+.monkey-footer b{font:12px 'DM Mono';color:#d1d0c5}
+.monkey-footer b span{color:#e2b714}
+@media(max-width:650px){
+ .shell.monkey-shell{padding:0 16px}
+ .monkey-topbar{height:60px;justify-content:space-between;gap:8px}
+ .monkey-topbar .brand{font-size:16px}
+ .monkey-nav{gap:12px;flex:0}
+ .monkey-nav button,.monkey-nav a,.monkey-account{font-size:10px}
+ .monkey-account{display:none}
+ .monkey-main{padding-top:24px}
+ .monkey-settings{gap:9px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:34px}
+ .setting-cluster{gap:9px}
+ .setting-cluster>span,.setting-cluster button{font-size:10px}
+ .monkey-settings>i{display:none}
+ .monkey-test-meta{align-items:flex-start;flex-direction:column;gap:10px}
+ .monkey-stats{gap:13px}
+ .monkey-typing-area{min-height:280px}
+ .monkey-typing-area .words{font-size:17px;line-height:2}
+ .monkey-online-prompt{margin-top:25px}
+ .monkey-competition{margin-top:55px}
+ .monkey-competition .online-panel{padding:14px}
+ .competition-heading h2{font-size:15px}
+}
