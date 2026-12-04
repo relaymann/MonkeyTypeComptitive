@@ -263,7 +263,10 @@ export function attachMatchmaking(io, pool) {
     try {
       client = await db.connect()
       await client.query('BEGIN')
-      for (const row of standings) {
+      const matchState = await client.query('SELECT status FROM matches WHERE id = $1 FOR UPDATE', [room.id])
+      if (!matchState.rows[0]) throw new Error('Match record no longer exists.')
+      if (matchState.rows[0].status !== 'completed') {
+        for (const row of standings) {
         const player = row.player
         const delta = ratingDeltas.get(player.playerId) || 0
         if (room.ranked && delta !== 0) await client.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
@@ -272,7 +275,8 @@ export function attachMatchmaking(io, pool) {
           [player.progress.wpm, player.progress.accuracy, player.progress.errors, row.placement, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, player.team, Math.max(0, player.progress.typedLength - player.progress.errors), room.id, player.playerId]
         )
       }
-      await client.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
+        await client.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
+      }
       await client.query('COMMIT')
     } catch (error) {
       if (client) await client.query('ROLLBACK').catch(() => {})
