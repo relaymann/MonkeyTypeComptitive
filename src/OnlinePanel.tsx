@@ -40,6 +40,7 @@ export default function OnlinePanel() {
     connection.on('queue:error', (data: any) => { setStatus('error'); setAuthError(data.error || 'Queue error') })
     connection.on('match:found', (data: any) => {
       setMatch(data)
+      setMatchStartedAt(0)
       setTyped('')
       setResults([])
       setOpponents({})
@@ -57,7 +58,7 @@ export default function OnlinePanel() {
       .then(response => response.ok ? response.json() : Promise.reject())
       .then(data => setLeaderboard(data.players || []))
       .catch(() => setLeaderboard([]))
-  }, [status])
+  }, [status === 'finished'])
 
   async function authenticate(event: FormEvent) {
     event.preventDefault()
