@@ -1,113 +1,123 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Keyboard, RotateCcw, Swords, Timer, Users, Sun, Moon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Keyboard, Crown, Info, Settings, UserRound, RotateCcw, Sun, Moon, Swords, Users, ChevronDown } from 'lucide-react'
 import OnlinePanel from './OnlinePanel'
 
-type Mode = 'practice' | 'race' | 'duel'
-type Duration = 15 | 30 | 60
+type TestMode = 'time' | 'words' | 'zen' | 'quote' | 'custom'
+type Duration = 15 | 30 | 60 | 120
+type WordCount = 10 | 25 | 50 | 100
 
-const passages = [
-  'Great things are done by a series of small things brought together. Focus on the next word, keep your rhythm steady, and let accuracy lead the way.',
-  'The fastest typists are not always the ones who rush. Consistency, calm decisions, and clean keystrokes build speed that lasts.',
-  'Every match is a new opportunity to improve. Read ahead, trust your muscle memory, and keep moving when a sentence gets difficult.',
-  'A quiet mind and a steady rhythm can take you further than a frantic burst of speed. Accuracy is the foundation of consistency.'
-]
+const words200 = 'the be to of and a in that have I it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us'.split(' ')
+const extraWords = 'is are was were been being has had did does done said each much many very more such through where why while again before between under above around every another few same right old long great little own world still here those both place against while never always together different important system number point small large next early young high might must should found house water state group country school family hand part last child eye woman man life'.split(' ')
+const quotes = ['The secret of getting ahead is getting started.','It always seems impossible until it is done.','Great things are done by a series of small things brought together.','Simplicity boils down to two steps: identify the essential, eliminate the rest.']
+
+function makeWords(count:number, punctuation:boolean, numbers:boolean) {
+  const source = [...words200, ...extraWords]
+  const result = Array.from({length:count},()=>source[Math.floor(Math.random()*source.length)])
+  if(numbers) for(let i=7;i<result.length;i+=13) result[i]=String(Math.floor(Math.random()*900)+100)
+  if(punctuation) for(let i=5;i<result.length;i+=9) result[i]+=[',','.',';','?','!'][Math.floor(Math.random()*5)]
+  return result.join(' ')
+}
 
 export default function App() {
-  const [mode, setMode] = useState<Mode>('practice')
-  const [duration, setDuration] = useState<Duration>(30)
-  const [passageIndex, setPassageIndex] = useState(0)
-  const [typed, setTyped] = useState('')
-  const [started, setStarted] = useState(false)
-  const [remaining, setRemaining] = useState<number>(30)
-  const [finished, setFinished] = useState(false)
-  const [punctuation, setPunctuation] = useState(false)
-  const [numbers, setNumbers] = useState(false)
-  const [lightTheme, setLightTheme] = useState(false)
+  const [mode,setMode]=useState<TestMode>('time')
+  const [duration,setDuration]=useState<Duration>(30)
+  const [wordCount,setWordCount]=useState<WordCount>(50)
+  const [punctuation,setPunctuation]=useState(false)
+  const [numbers,setNumbers]=useState(false)
+  const [typed,setTyped]=useState('')
+  const [started,setStarted]=useState(false)
+  const [remaining,setRemaining]=useState(30)
+  const [finished,setFinished]=useState(false)
+  const [prompt,setPrompt]=useState(()=>makeWords(120,false,false))
+  const [quoteIndex,setQuoteIndex]=useState(0)
+  const [commandOpen,setCommandOpen]=useState(false)
+  const [settingsOpen,setSettingsOpen]=useState(false)
+  const [light,setLight]=useState(false)
+  const [onlineOpen,setOnlineOpen]=useState(false)
+  const inputRef=useRef<HTMLTextAreaElement>(null)
+  const startedAt=useRef<number|null>(null)
+  const samples=useRef<number[]>([])
 
-  const target = useMemo(() => {
-    let words = passages[passageIndex].split(' ')
-    if (punctuation) words = words.map((word, index) => index % 7 === 3 ? word + ',' : word)
-    if (numbers) words = words.map((word, index) => index % 9 === 5 ? String((passageIndex + 3) * (index + 11)) : word)
-    return (words.join(' ') + ' ').repeat(4).trim()
-  }, [passageIndex, punctuation, numbers])
-  const correct = typed.split('').filter((char, index) => char === target[index]).length
-  const errors = typed.length - correct
-  const accuracy = typed.length ? Math.round(correct / typed.length * 100) : 100
-  const elapsed = duration - remaining
-  const wpm = elapsed > 0 ? Math.round(correct / 5 / (elapsed / 60)) : 0
-  const complete = finished || typed.length >= target.length
+  const target=useMemo(()=>mode==='quote'?quotes[quoteIndex]:prompt,[mode,prompt,quoteIndex])
+  const correct=typed.split('').filter((ch,i)=>ch===target[i]).length
+  const errors=typed.length-correct
+  const elapsed=startedAt.current ? Math.max((Date.now()-startedAt.current)/1000,0.1) : 0
+  const seconds=mode==='time'?remaining:elapsed
+  const wpm=elapsed>0?Math.round((correct/5)/(elapsed/60)):0
+  const raw=elapsed>0?Math.round((typed.length/5)/(elapsed/60)):0
+  const accuracy=typed.length?Math.round(correct/typed.length*100):100
+  const complete=finished || (mode==='words' && typed.length>=target.length)
 
-  useEffect(() => {
-    if (!started || complete || remaining <= 0) return
-    const timer = window.setInterval(() => setRemaining(value => Math.max(0, value - 1)), 1000)
-    return () => window.clearInterval(timer)
-  }, [started, complete, remaining])
-
-  useEffect(() => {
-    if (started && remaining === 0) setFinished(true)
-  }, [started, remaining])
-
-  function reset(nextPassage = false) {
-    setTyped('')
-    setStarted(false)
-    setFinished(false)
+  const reset=useCallback((next=true)=>{
+    setTyped('');setStarted(false);setFinished(false);startedAt.current=null;samples.current=[]
     setRemaining(duration)
-    if (nextPassage) setPassageIndex(value => (value + 1) % passages.length)
+    if(next){if(mode==='quote')setQuoteIndex(v=>(v+1)%quotes.length);else setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,numbers))}
+    requestAnimationFrame(()=>inputRef.current?.focus())
+  },[duration,mode,wordCount,punctuation,numbers])
+
+  useEffect(()=>{if(!started||finished||mode!=='time')return;const id=window.setInterval(()=>{const left=Math.max(0,duration-Math.floor((Date.now()-(startedAt.current||Date.now()))/1000));setRemaining(left);if(left===0)setFinished(true)},100);return()=>window.clearInterval(id)},[started,finished,duration,mode])
+
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){e.preventDefault();setCommandOpen(v=>!v);return}
+      if(e.key==='Tab'&&!commandOpen){e.preventDefault();if(finished)reset(true);else reset(false);return}
+      if(e.key==='Enter'&&commandOpen){e.preventDefault();setCommandOpen(false);return}
+      if(e.key==='Enter'&&finished){e.preventDefault();reset(true)}
+    }
+    window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)
+  },[commandOpen,finished,reset])
+
+  function onType(value:string){
+    if(finished)return
+    if(!started&&value.length){startedAt.current=Date.now();setStarted(true)}
+    const next=value.slice(0,target.length)
+    setTyped(next)
+    if(mode==='words'&&next.length>=target.length)setFinished(true)
   }
 
-  function chooseMode(next: Mode) {
-    setMode(next)
-    reset()
-  }
+  function setTestMode(next:TestMode){setMode(next);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration);setPrompt(makeWords(next==='words'?wordCount:120,punctuation,numbers));if(next==='quote')setQuoteIndex(v=>(v+1)%quotes.length)}
+  const chooseDuration=(v:Duration)=>{setDuration(v);setRemaining(v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null}
+  const chooseWords=(v:WordCount)=>{setWordCount(v);setPrompt(makeWords(v,punctuation,numbers));setTyped('');setStarted(false);setFinished(false);startedAt.current=null}
 
-  function onType(value: string) {
-    if (complete) return
-    if (value.length && !started) setStarted(true)
-    setTyped(value.slice(0, target.length))
-    if (value.length >= target.length) setFinished(true)
-  }
-
-  function focusTyping() {
-    document.querySelector<HTMLTextAreaElement>('.typing-area textarea')?.focus()
-  }
-
-  return <div className={'shell monkey-shell' + (lightTheme ? ' light-theme' : '')}>
-    <header className="topbar monkey-topbar">
-      <a className="brand" href="#"><Keyboard size={19}/><span>monkeytype<span className="brand-green">competitive</span></span></a>
-      <nav className="monkey-nav">
-        <button className={mode === 'practice' ? 'nav-active' : ''} onClick={() => chooseMode('practice')}>test</button>
-        <button className={mode === 'race' ? 'nav-active' : ''} onClick={() => chooseMode('race')}>race</button>
-        <button className={mode === 'duel' ? 'nav-active' : ''} onClick={() => chooseMode('duel')}>duel</button>
-        <a href="#online">leaderboard</a>
+  return <div className={'app monkey-app'+(light?' light':'')}>
+    <header className="header">
+      <a className="logo" href="#" onClick={e=>{e.preventDefault();setOnlineOpen(false)}}><Keyboard/><span>monkeytype<span className="logo-sub">competitive</span></span></a>
+      <nav className="main-nav">
+        <button className={!onlineOpen?'selected':''} onClick={()=>setOnlineOpen(false)}><Keyboard/> test</button>
+        <button className={onlineOpen?'selected':''} onClick={()=>setOnlineOpen(true)}><Swords/> race</button>
+        <button onClick={()=>setOnlineOpen(true)}><Crown/> leaderboard</button>
+        <button onClick={()=>setSettingsOpen(v=>!v)}><Settings/> settings</button>
+        <button onClick={()=>setCommandOpen(true)}><Info/> about</button>
       </nav>
-      <div className="monkey-header-actions"><a className="monkey-account" href="#online">account</a><button className="theme-toggle" onClick={() => setLightTheme(value => !value)} aria-label="Toggle theme">{lightTheme ? <Moon size={16}/> : <Sun size={16}/>}</button></div>
+      <div className="header-right"><button aria-label="Toggle theme" onClick={()=>setLight(v=>!v)}>{light?<Moon/>:<Sun/>}</button><button onClick={()=>setOnlineOpen(true)} aria-label="Account"><UserRound/></button></div>
     </header>
-    <main className="monkey-main">
-      <div className="monkey-settings">
-        <div className="setting-cluster"><span>time</span>{([15, 30, 60] as Duration[]).map(value => <button key={value} className={duration === value ? 'active' : ''} onClick={() => { setDuration(value); reset(); setRemaining(value) }}>{value}</button>)}</div>
-        <i/>
-        <div className="setting-cluster"><span>language</span><button className="active">english</button></div>
-        <i/>
-        <div className="setting-cluster"><span>mode</span><button className={mode === 'practice' ? 'active' : ''} onClick={() => chooseMode('practice')}>practice</button><button className={mode === 'race' ? 'active' : ''} onClick={() => chooseMode('race')}>race</button><button className={mode === 'duel' ? 'active' : ''} onClick={() => chooseMode('duel')}>1v1</button></div>
-        <i/>
-        <div className="setting-cluster modifiers"><button className={punctuation ? 'active' : ''} onClick={() => { setPunctuation(value => !value); reset() }}>punctuation</button><button className={numbers ? 'active' : ''} onClick={() => { setNumbers(value => !value); reset() }}>numbers</button></div>
+    {onlineOpen?<main className="online-page"><div className="online-title"><small>COMPETITIVE MODE</small><h1>Race the world.</h1><p>Find a live race or challenge one player in a ranked duel.</p></div><OnlinePanel/></main>:<main className="test-page">
+      <div className="config">
+        <div className="config-modes">
+          <button className={punctuation?'on':''} onClick={()=>{setPunctuation(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers));setTyped('');setStarted(false);startedAt.current=null}}>punctuation</button>
+          <button className={numbers?'on':''} onClick={()=>{setNumbers(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,!numbers));setTyped('');setStarted(false);startedAt.current=null}}>numbers</button>
+          <i/>
+          {(['time','words','quote','zen','custom'] as TestMode[]).map(m=><button key={m} className={mode===m?'on':''} onClick={()=>setTestMode(m)}>{m}</button>)}
+        </div>
+        <div className="config-values">
+          {mode==='time'&&<>{([15,30,60,120] as Duration[]).map(v=><button key={v} className={duration===v?'on':''} onClick={()=>chooseDuration(v)}>{v}</button>)}</>}
+          {mode==='words'&&<>{([10,25,50,100] as WordCount[]).map(v=><button key={v} className={wordCount===v?'on':''} onClick={()=>chooseWords(v)}>{v}</button>)}</>}
+          <i/><button className="language">english <ChevronDown/></button>
+        </div>
       </div>
-      <section className="monkey-test">
-        <div className="monkey-test-meta">
-          <span className="mode-indicator"><b/> {mode === 'practice' ? 'solo practice' : mode === 'race' ? 'live race · join below' : '1v1 duel · join below'}</span>
-          <div className="monkey-stats"><span><Timer size={14}/>{remaining}</span><span>{wpm} wpm</span><span>{accuracy}% acc</span><span>{errors} errors</span></div>
-        </div>
-        <div className="typing-area monkey-typing-area" onClick={focusTyping}>
-          <div className="words">{target.split('').map((char, index) => <span key={index} className={index < typed.length ? typed[index] === char ? 'correct' : 'incorrect' : index === typed.length ? 'cursor' : ''}>{char === ' ' ? '\u00a0' : char}</span>)}</div>
-          <textarea value={typed} onChange={event => onType(event.target.value)} onKeyDown={event => { if (event.key === 'Tab') { event.preventDefault(); reset(true) } if (event.key === 'Enter' && !started) { event.preventDefault(); focusTyping() } }} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label="Type the displayed passage"/>
-          {!started && !complete && <div className="monkey-hint">start typing to begin · tab to restart</div>}
-          {complete && <div className="result monkey-result"><small>test complete</small><strong>{wpm} <i>wpm</i></strong><span>{accuracy}% accuracy · {errors} errors</span><button onClick={() => reset(true)}>next test <RotateCcw size={14}/></button></div>}
-        </div>
-        <div className="monkey-test-footer"><button onClick={() => reset(true)} aria-label="Restart test"><RotateCcw size={15}/></button><span>tab — restart test</span><button onClick={focusTyping}><Keyboard size={14}/> focus</button></div>
+      <section className="typing-test">
+        <div className="live-stats"><div className="time-left">{mode==='time'?remaining+'s':mode==='words'?typed.trim().split(/\s+/).filter(Boolean).length+'/'+wordCount:'zen'}</div><div className="live-values"><span>{wpm} wpm</span><span>{raw} raw</span><span>{accuracy}% acc</span></div></div>
+        {!finished?<div className="typing-wrap" onClick={()=>inputRef.current?.focus()}>
+          <div className="typing-text" aria-hidden="true">{target.split('').map((ch,i)=><span key={i} className={i<typed.length?(typed[i]===ch?'correct':'wrong'):i===typed.length?'caret':''}>{ch===' '?'\u00a0':ch}</span>)}</div>
+          <textarea ref={inputRef} value={typed} onChange={e=>onType(e.target.value)} spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" aria-label="Typing test input" />
+          {!started&&<div className="start-hint">click here or start typing</div>}
+        </div>:<div className="results"><small>test completed</small><div className="result-grid"><div><strong>{wpm}</strong><span>wpm</span></div><div><strong>{raw}</strong><span>raw</span></div><div><strong>{accuracy}%</strong><span>accuracy</span></div><div><strong>{correct}/{errors}</strong><span>characters</span></div></div><button onClick={()=>reset(true)}>next test <span>↵</span></button></div>}
+        <div className="test-actions"><button onClick={()=>reset(false)}><RotateCcw/> restart</button><span><kbd>tab</kbd> + <kbd>enter</kbd> - restart test</span><span><kbd>esc</kbd> - command line</span></div>
       </section>
-      <div className="monkey-online-prompt"><span>{mode === 'practice' ? 'want a challenge?' : mode === 'race' ? 'race other typists' : 'challenge a rival'}</span><button onClick={() => document.querySelector('#online')?.scrollIntoView({ behavior: 'smooth' })}>{mode === 'practice' ? 'play online' : mode === 'race' ? 'find a race' : 'find a duel'} <ArrowRight size={14}/></button></div>
-      <section className="monkey-competition" id="online"><div className="competition-heading"><div><small>COMPETITIVE</small><h2>Play with other typists</h2><p>Queue for a live race or a ranked 1v1 duel.</p></div><div className="competition-icons"><Users size={17}/><Swords size={17}/></div></div><OnlinePanel /></section>
-    </main>
-    <footer className="monkey-footer"><b>monkeytype<span>competitive</span></b><span>built for the love of the keystroke</span></footer>
+      <div className="test-bottom"><span>language: english</span><span>monkeytypecompetitive · ranked typing</span></div>
+    </main>}
+    {settingsOpen&&<div className="settings-popover"><button className="close" onClick={()=>setSettingsOpen(false)}>×</button><h2>settings</h2><p>test settings</p><label>test mode <select value={mode} onChange={e=>setTestMode(e.target.value as TestMode)}><option value="time">time</option><option value="words">words</option><option value="quote">quote</option><option value="zen">zen</option><option value="custom">custom</option></select></label><label>theme <button onClick={()=>setLight(v=>!v)}>{light?'light':'dark'}</button></label><label>punctuation <input type="checkbox" checked={punctuation} onChange={e=>setPunctuation(e.target.checked)}/></label><label>numbers <input type="checkbox" checked={numbers} onChange={e=>setNumbers(e.target.checked)}/></label></div>}
+    {commandOpen&&<div className="command-backdrop" onClick={()=>setCommandOpen(false)}><div className="command" onClick={e=>e.stopPropagation()}><div className="command-search">⌕ <input autoFocus placeholder="type a command..." onKeyDown={e=>{if(e.key==='Escape')setCommandOpen(false)}}/></div>{[['restart test',()=>reset(false)],['next test',()=>reset(true)],['toggle punctuation',()=>setPunctuation(v=>!v)],['toggle numbers',()=>setNumbers(v=>!v)],['open settings',()=>setSettingsOpen(true)],['open race',()=>setOnlineOpen(true)]].map(([label,fn])=><button key={label as string} onClick={()=>{(fn as ()=>void)();setCommandOpen(false)}}>{label as string}</button>)}</div></div>}
+    <footer className="footer"><span>monkeytypecompetitive</span><span>test · race · compete</span><span>built for typists</span></footer>
   </div>
 }
