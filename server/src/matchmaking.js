@@ -177,7 +177,7 @@ export function attachMatchmaking(io, pool) {
           if (otherIndex === index) continue
           const opponent = standings[otherIndex]
           expectedTotal += 1 / (1 + Math.pow(10, (opponent.rating - player.rating) / 400))
-          actualTotal += index < otherIndex ? 1 : 0
+          actualTotal += player.disconnected ? 0 : opponent.disconnected ? 1 : index < otherIndex ? 1 : 0
           opponents += 1
         }
       }
