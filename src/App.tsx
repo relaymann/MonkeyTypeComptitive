@@ -60,8 +60,9 @@ export default function App() {
 
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
+      if(e.key!=='Enter'&&e.key!=='Tab')setRestartArmed(false)
       if(e.key==='Escape'){e.preventDefault();setCommandOpen(v=>!v);return}
-      const editing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT','SELECT','BUTTON'].includes(e.target.tagName))
+      const editing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT','SELECT','BUTTON','A'].includes(e.target.tagName))
       if(e.key==='Tab'&&!commandOpen&&!editing){e.preventDefault();setRestartArmed(true);return}
       if(e.key==='Enter'&&restartArmed&&!commandOpen&&!editing){e.preventDefault();setRestartArmed(false);reset(true);return}
       if(e.key==='Enter'&&commandOpen){e.preventDefault();setCommandOpen(false);return}
