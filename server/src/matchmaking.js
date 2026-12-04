@@ -111,6 +111,7 @@ export function attachMatchmaking(io, pool) {
     }
 
     const beginMatch = async () => {
+      room.retryTimer = null
       if (room.finished || room.startedAt) return
       const startedAt = Date.now()
       try {
