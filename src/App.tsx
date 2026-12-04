@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, Crown, Info, Settings, UserRound, RotateCcw, Sun, Moon, Swords, Users, ChevronDown } from 'lucide-react'
 import OnlinePanel from './OnlinePanel'
 
-type TestMode = 'time' | 'words' | 'zen' | 'quote' | 'custom'
+type TestMode = 'time' | 'words' | 'zen' | 'quote'
 type Duration = 15 | 30 | 60 | 120
 type WordCount = 10 | 25 | 50 | 100
 
@@ -35,6 +35,7 @@ export default function App() {
   const [light,setLight]=useState(false)
   const [onlineOpen,setOnlineOpen]=useState(false)
   const [restartArmed,setRestartArmed]=useState(false)
+  const [,setClockTick]=useState(0)
   const inputRef=useRef<HTMLTextAreaElement>(null)
   const startedAt=useRef<number|null>(null)
   const samples=useRef<number[]>([])
@@ -43,7 +44,6 @@ export default function App() {
   const correct=typed.split('').filter((ch,i)=>ch===target[i]).length
   const errors=typed.length-correct
   const elapsed=startedAt.current ? Math.max((Date.now()-startedAt.current)/1000,0.1) : 0
-  const seconds=mode==='time'?remaining:elapsed
   const wpm=elapsed>0?Math.round((correct/5)/(elapsed/60)):0
   const raw=elapsed>0?Math.round((typed.length/5)/(elapsed/60)):0
   const accuracy=typed.length?Math.round(correct/typed.length*100):100
@@ -61,8 +61,9 @@ export default function App() {
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.key==='Escape'){e.preventDefault();setCommandOpen(v=>!v);return}
-      if(e.key==='Tab'&&!commandOpen){e.preventDefault();setRestartArmed(true);return}
-      if(e.key==='Enter'&&restartArmed&&!commandOpen){e.preventDefault();setRestartArmed(false);reset(true);return}
+      const editing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT','SELECT','BUTTON'].includes(e.target.tagName))
+      if(e.key==='Tab'&&!commandOpen&&!editing){e.preventDefault();setRestartArmed(true);return}
+      if(e.key==='Enter'&&restartArmed&&!commandOpen&&!editing){e.preventDefault();setRestartArmed(false);reset(true);return}
       if(e.key==='Enter'&&commandOpen){e.preventDefault();setCommandOpen(false);return}
       if(e.key==='Enter'&&finished){e.preventDefault();reset(true)}
     }
@@ -76,7 +77,8 @@ export default function App() {
     if(!started&&value.length){startedAt.current=Date.now();setStarted(true)}
     const next=value.slice(0,target.length)
     setTyped(next)
-    if(mode==='words'&&next.length>=target.length)setFinished(true)
+    if((mode==='words'||mode==='quote')&&next.length>=target.length)setFinished(true)
+    else if((mode==='time'||mode==='zen')&&next.length>target.length-120)setPrompt(current=>current+' '+makeWords(100,punctuation,numbers))
   }
 
   function setTestMode(next:TestMode){setMode(next);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration);setPrompt(makeWords(next==='words'?wordCount:120,punctuation,numbers));if(next==='quote')setQuoteIndex(v=>(v+1)%quotes.length)}
@@ -101,7 +103,7 @@ export default function App() {
           <button className={punctuation?'on':''} onClick={()=>{setPunctuation(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers));setTyped('');setStarted(false);startedAt.current=null}}>punctuation</button>
           <button className={numbers?'on':''} onClick={()=>{setNumbers(v=>!v);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,!numbers));setTyped('');setStarted(false);startedAt.current=null}}>numbers</button>
           <i/>
-          {(['time','words','quote','zen','custom'] as TestMode[]).map(m=><button key={m} className={mode===m?'on':''} onClick={()=>setTestMode(m)}>{m}</button>)}
+          {(['time','words','quote','zen'] as TestMode[]).map(m=><button key={m} className={mode===m?'on':''} onClick={()=>setTestMode(m)}>{m}</button>)}
         </div>
         <div className="config-values">
           {mode==='time'&&<>{([15,30,60,120] as Duration[]).map(v=><button key={v} className={duration===v?'on':''} onClick={()=>chooseDuration(v)}>{v}</button>)}</>}
@@ -120,8 +122,8 @@ export default function App() {
       </section>
       <div className="test-bottom"><span>language: english</span><span>monkeytypecompetitive · ranked typing</span></div>
     </main>}
-    {settingsOpen&&<div className="settings-popover"><button className="close" onClick={()=>setSettingsOpen(false)}>×</button><h2>settings</h2><p>test settings</p><label>test mode <select value={mode} onChange={e=>setTestMode(e.target.value as TestMode)}><option value="time">time</option><option value="words">words</option><option value="quote">quote</option><option value="zen">zen</option><option value="custom">custom</option></select></label><label>theme <button onClick={()=>setLight(v=>!v)}>{light?'light':'dark'}</button></label><label>punctuation <input type="checkbox" checked={punctuation} onChange={e=>setPunctuation(e.target.checked)}/></label><label>numbers <input type="checkbox" checked={numbers} onChange={e=>setNumbers(e.target.checked)}/></label></div>}
-    {commandOpen&&<div className="command-backdrop" onClick={()=>setCommandOpen(false)}><div className="command" onClick={e=>e.stopPropagation()}><div className="command-search">⌕ <input autoFocus placeholder="type a command..." onKeyDown={e=>{if(e.key==='Escape')setCommandOpen(false)}}/></div>{[['restart test',()=>reset(false)],['next test',()=>reset(true)],['toggle punctuation',()=>setPunctuation(v=>!v)],['toggle numbers',()=>setNumbers(v=>!v)],['open settings',()=>setSettingsOpen(true)],['open race',()=>setOnlineOpen(true)]].map(([label,fn])=><button key={label as string} onClick={()=>{(fn as ()=>void)();setCommandOpen(false)}}>{label as string}</button>)}</div></div>}
+    {settingsOpen&&<div className="settings-popover"><button className="close" onClick={()=>setSettingsOpen(false)}>×</button><h2>settings</h2><p>test settings</p><label>test mode <select value={mode} onChange={e=>setTestMode(e.target.value as TestMode)}><option value="time">time</option><option value="words">words</option><option value="quote">quote</option><option value="zen">zen</option></select></label><label>theme <button onClick={()=>setLight(v=>!v)}>{light?'light':'dark'}</button></label><label>punctuation <input type="checkbox" checked={punctuation} onChange={e=>{setPunctuation(e.target.checked);setPrompt(makeWords(mode==='words'?wordCount:120,e.target.checked,numbers));setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration)}}/></label><label>numbers <input type="checkbox" checked={numbers} onChange={e=>{setNumbers(e.target.checked);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,e.target.checked));setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration)}}/></label></div>}
+    {commandOpen&&<div className="command-backdrop" onClick={()=>setCommandOpen(false)}><div className="command" onClick={e=>e.stopPropagation()}><div className="command-search">⌕ <input autoFocus placeholder="type a command..." onKeyDown={e=>{if(e.key==='Escape')setCommandOpen(false)}}/></div>{[['restart test',()=>reset(false)],['next test',()=>reset(true)],['toggle punctuation',()=>{setPunctuation(v=>!v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers))}],['toggle numbers',()=>{setNumbers(v=>!v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,!numbers))}],['open settings',()=>setSettingsOpen(true)],['open race',()=>setOnlineOpen(true)]].map(([label,fn])=><button key={label as string} onClick={()=>{(fn as ()=>void)();setCommandOpen(false)}}>{label as string}</button>)}</div></div>}
     <footer className="footer"><span>monkeytypecompetitive</span><span>test · race · compete</span><span>built for typists</span></footer>
   </div>
 }
