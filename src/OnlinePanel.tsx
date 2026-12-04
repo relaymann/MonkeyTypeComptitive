@@ -19,6 +19,7 @@ export default function OnlinePanel() {
   const [mode, setMode] = useState<'race' | 'duel' | 'team'>('duel')
   const [ranked, setRanked] = useState(true)
   const [status, setStatus] = useState('disconnected')
+  const [queuePosition, setQueuePosition] = useState(0)
   const [match, setMatch] = useState<any>(null)
   const [typed, setTyped] = useState('')
   const [opponents, setOpponents] = useState<Record<string, any>>({})
@@ -46,11 +47,12 @@ export default function OnlinePanel() {
     setSocket(connection)
     connection.on('connect', () => setStatus('connected'))
     connection.on('connect_error', () => setStatus('offline'))
-    connection.on('queue:joined', () => setStatus('searching'))
-    connection.on('queue:left', () => setStatus('connected'))
+    connection.on('queue:joined', (data: any) => { setQueuePosition(data.position || 0); setStatus('searching') })
+    connection.on('queue:left', () => { setQueuePosition(0); setStatus('connected') })
     connection.on('queue:error', (data: any) => { setStatus('error'); setAuthError(data.error || 'Queue error') })
     connection.on('match:found', (data: any) => {
       setMatch(data)
+      setQueuePosition(0)
       setMatchStartedAt(0)
       setTyped('')
       setResults([])
@@ -162,7 +164,7 @@ export default function OnlinePanel() {
       </div>
       <p>{mode === 'duel' ? 'Find one opponent for a head-to-head match.' : mode === 'team' ? 'Team up in a 2v2. Four players type independently; both teammates’ WPM are added together.' : 'Race other players in a shared typing lobby.'}</p>
       <label className="ranked-toggle"><input type="checkbox" checked={ranked} disabled={status === 'searching' || status === 'matched' || status === 'playing'} onChange={event => setRanked(event.target.checked)} /> Ranked matchmaking <span>{ranked ? 'Rating changes apply' : 'Casual · no rating changes'}</span></label>
-      {status === 'searching' ? <button className="online-primary" onClick={leave}>Leave matchmaking queue</button> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline' || status === 'playing' || status === 'matched'}>{status === 'playing' || status === 'matched' ? 'Match in progress' : 'Find a match'}</button>}
+      {status === 'searching' ? <><p className="online-queue-wait">{mode === 'team' ? 'Waiting for 4 players · ' + queuePosition + '/4 found' : 'Searching for opponents…'}</p><button className="online-primary" onClick={leave}>Leave matchmaking queue</button></> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline' || status === 'playing' || status === 'matched'}>{status === 'playing' || status === 'matched' ? 'Match in progress' : 'Find a match'}</button>}
     </div>
 
     {match && <div className="online-match">
