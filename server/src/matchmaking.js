@@ -6,7 +6,7 @@ const passages = [
   'Every match is a new opportunity to improve. Read ahead, trust your muscle memory, and keep moving when a sentence gets difficult.'
 ]
 
-const queues = { race: { ranked: [], casual: [] }, duel: { ranked: [], casual: [] } }
+const queues = { race: { ranked: [], casual: [] }, duel: { ranked: [], casual: [] }, team: { ranked: [], casual: [] } }
 const rooms = new Map()
 const queueTimers = new Map()
 const reservedPlayers = new Set()
@@ -68,7 +68,8 @@ export function attachMatchmaking(io, pool) {
         username: entry.username,
         progress: { typedLength: 0, wpm: 0, accuracy: 100, errors: 0, progress: 0 },
         finishedAt: null,
-        disconnected: false
+        disconnected: false,
+        team: mode === 'team' ? (room.players.size < 2 ? 'A' : 'B') : null
       })
     }
 
@@ -90,8 +91,8 @@ export function attachMatchmaking(io, pool) {
 
       for (const player of room.players.values()) {
         await client.query(
-          'INSERT INTO match_players (match_id, player_id, rating_before) VALUES ($1, $2, $3)',
-          [room.id, player.playerId, player.rating]
+          'INSERT INTO match_players (match_id, player_id, rating_before, team_id) VALUES ($1, $2, $3, $4)',
+          [room.id, player.playerId, player.rating, player.team]
         )
       }
       await client.query('COMMIT')
@@ -114,7 +115,7 @@ export function attachMatchmaking(io, pool) {
         mode,
         ranked,
         prompt: text,
-        players: [...room.players.values()].map(item => ({ username: item.username, rating: item.rating }))
+        players: [...room.players.values()].map(item => ({ username: item.username, rating: item.rating, team: item.team }))
       })
     }
 
@@ -157,47 +158,74 @@ export function attachMatchmaking(io, pool) {
   async function finishRoom(room, ioRef, db) {
     if (room.finished || room.finalizing) return
     room.finalizing = true
-
-    const standings = [...room.players.values()].sort((a, b) => {
-      if (a.disconnected !== b.disconnected) return a.disconnected ? 1 : -1
-      if (a.finishedAt && b.finishedAt) return a.finishedAt - b.finishedAt
-      if (a.finishedAt) return -1
-      if (b.finishedAt) return 1
-      return b.progress.progress - a.progress.progress || b.progress.wpm - a.progress.wpm
-    })
-
-    const ratingDeltas = new Map()
-    for (let index = 0; index < standings.length; index += 1) {
-      const player = standings[index]
-      let expectedTotal = 0
-      let actualTotal = 0
-      let opponents = 0
-      if (room.ranked && standings.length > 1) {
-        for (let otherIndex = 0; otherIndex < standings.length; otherIndex += 1) {
-          if (otherIndex === index) continue
-          const opponent = standings[otherIndex]
-          expectedTotal += 1 / (1 + Math.pow(10, (opponent.rating - player.rating) / 400))
-          actualTotal += player.disconnected ? 0 : opponent.disconnected ? 1 : index < otherIndex ? 1 : 0
-          opponents += 1
-        }
+    const players = [...room.players.values()]
+    const teams = room.mode === 'team' ? ['A', 'B'].map(id => {
+      const members = players.filter(player => player.team === id)
+      const active = members.filter(player => !player.disconnected)
+      return {
+        id, players: members,
+        wpm: active.reduce((sum, player) => sum + player.progress.wpm, 0),
+        accuracy: active.length ? active.reduce((sum, player) => sum + player.progress.accuracy, 0) / active.length : 0,
+        errors: members.reduce((sum, player) => sum + player.progress.errors, 0),
+        forfeited: members.some(player => player.disconnected)
       }
-      const delta = opponents ? Math.round(32 * ((actualTotal / opponents) - (expectedTotal / opponents))) : 0
-      ratingDeltas.set(player.playerId, delta)
+    }) : []
+    const ratingDeltas = new Map()
+    let standings
+
+    if (room.mode === 'team') {
+      const originalTeams = [...teams]
+      const ratingByTeam = new Map(originalTeams.map(team => [team.id, team.players.reduce((sum, player) => sum + player.rating, 0) / Math.max(1, team.players.length)]))
+      teams.sort((a, b) => Number(a.forfeited) - Number(b.forfeited) || b.wpm - a.wpm || b.accuracy - a.accuracy || a.id.localeCompare(b.id))
+      const expectedA = 1 / (1 + Math.pow(10, (ratingByTeam.get('B') - ratingByTeam.get('A')) / 400))
+      const teamA = teams.find(team => team.id === 'A')
+      const teamB = teams.find(team => team.id === 'B')
+      const tied = !teamA.forfeited && !teamB.forfeited && teamA.wpm === teamB.wpm && teamA.accuracy === teamB.accuracy
+      for (const team of teams) {
+        const won = team === teams[0] && !tied
+        const lost = team !== teams[0] && !tied
+        const actual = team.forfeited ? 0 : tied ? 0.5 : won ? 1 : 0
+        const expected = team.id === 'A' ? expectedA : 1 - expectedA
+        const delta = room.ranked ? Math.round(32 * (actual - expected)) : 0
+        for (const player of team.players) ratingDeltas.set(player.playerId, delta)
+      }
+      standings = teams.flatMap((team, index) => team.players.map(player => ({ player, placement: tied ? 1 : index + 1, team })))
+    } else {
+      const ordered = players.sort((a, b) => {
+        if (a.disconnected !== b.disconnected) return a.disconnected ? 1 : -1
+        if (a.finishedAt && b.finishedAt) return a.finishedAt - b.finishedAt
+        if (a.finishedAt) return -1
+        if (b.finishedAt) return 1
+        return b.progress.progress - a.progress.progress || b.progress.wpm - a.progress.wpm
+      })
+      standings = ordered.map((player, index) => ({ player, placement: index + 1, team: null }))
+      for (let index = 0; index < standings.length; index += 1) {
+        const player = standings[index].player
+        let expectedTotal = 0, actualTotal = 0, opponents = 0
+        if (room.ranked && standings.length > 1) {
+          for (let otherIndex = 0; otherIndex < standings.length; otherIndex += 1) {
+            if (otherIndex === index) continue
+            const opponent = standings[otherIndex].player
+            expectedTotal += 1 / (1 + Math.pow(10, (opponent.rating - player.rating) / 400))
+            actualTotal += player.disconnected ? 0 : opponent.disconnected ? 1 : index < otherIndex ? 1 : 0
+            opponents += 1
+          }
+        }
+        ratingDeltas.set(player.playerId, opponents ? Math.round(32 * ((actualTotal / opponents) - (expectedTotal / opponents))) : 0)
+      }
     }
 
     let client
     try {
       client = await db.connect()
       await client.query('BEGIN')
-      for (let i = 0; i < standings.length; i += 1) {
-        const player = standings[i]
+      for (const row of standings) {
+        const player = row.player
         const delta = ratingDeltas.get(player.playerId) || 0
-        if (room.ranked && delta !== 0) {
-          await client.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
-        }
+        if (room.ranked && delta !== 0) await client.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
         await client.query(
-          'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5, rating_before = $6, rating_delta = $7 WHERE match_id = $8 AND player_id = $9',
-          [player.progress.wpm, player.progress.accuracy, player.progress.errors, i + 1, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, room.id, player.playerId]
+          'UPDATE match_players SET wpm = $1, accuracy = $2, errors = $3, placement = $4, finished_at = $5, rating_before = $6, rating_delta = $7, team_id = $8 WHERE match_id = $9 AND player_id = $10',
+          [player.progress.wpm, player.progress.accuracy, player.progress.errors, row.placement, player.finishedAt ? new Date(player.finishedAt) : null, player.rating, delta, player.team, room.id, player.playerId]
         )
       }
       await client.query("UPDATE matches SET status = 'completed', ended_at = NOW() WHERE id = $1", [room.id])
@@ -216,17 +244,20 @@ export function attachMatchmaking(io, pool) {
     clearTimeout(room.countdownTimer)
     clearTimeout(room.startRetryTimer)
     clearTimeout(room.retryTimer)
-    const result = standings.map((player, index) => ({
-      username: player.username,
-      wpm: player.progress.wpm,
-      accuracy: player.progress.accuracy,
-      errors: player.progress.errors,
-      placement: index + 1,
-      rating: Math.max(0, player.rating + (ratingDeltas.get(player.playerId) || 0)),
-      ratingDelta: ratingDeltas.get(player.playerId) || 0,
-      disconnected: player.disconnected
+    const result = standings.map(row => ({
+      username: row.player.username,
+      wpm: row.player.progress.wpm,
+      accuracy: row.player.progress.accuracy,
+      errors: row.player.progress.errors,
+      placement: row.placement,
+      team: row.player.team,
+      teamWpm: row.team?.wpm,
+      teamAccuracy: row.team ? Math.round(row.team.accuracy * 100) / 100 : undefined,
+      rating: Math.max(0, row.player.rating + (ratingDeltas.get(row.player.playerId) || 0)),
+      ratingDelta: ratingDeltas.get(row.player.playerId) || 0,
+      disconnected: row.player.disconnected
     }))
-    ioRef.to(room.id).emit('match:ended', { matchId: room.id, results: result })
+    ioRef.to(room.id).emit('match:ended', { matchId: room.id, mode: room.mode, teams: teams.map(team => ({ team: team.id, wpm: team.wpm, accuracy: Math.round(team.accuracy * 100) / 100, errors: team.errors, forfeited: team.forfeited })), results: result })
     rooms.delete(room.id)
     for (const player of room.players.values()) reservedPlayers.delete(player.playerId)
   }
@@ -248,7 +279,7 @@ export function attachMatchmaking(io, pool) {
 
     socket.on('queue:join', async payload => {
       const mode = payload?.mode
-      if (mode !== 'race' && mode !== 'duel') {
+      if (mode !== 'race' && mode !== 'duel' && mode !== 'team') {
         socket.emit('queue:error', { error: 'Choose a valid queue.' })
         return
       }
@@ -268,7 +299,9 @@ export function attachMatchmaking(io, pool) {
       queue.push({ socketId: socket.id, playerId: identity.sub, username: identity.username })
       socket.emit('queue:joined', { mode, ranked, position: queue.length })
 
-      if (mode === 'duel' && queue.length >= 2) {
+      if (mode === 'team' && queue.length >= 4) {
+        await startMatch(mode, ranked, queue.splice(0, 4))
+      } else if (mode === 'duel' && queue.length >= 2) {
         await startMatch(mode, ranked, queue.splice(0, 2))
       } else if (mode === 'race' && queue.length >= 2) {
         const queueKey = mode + ':' + (ranked ? 'ranked' : 'casual')
@@ -307,6 +340,7 @@ export function attachMatchmaking(io, pool) {
 
       socket.to(room.id).emit('race:player-progress', {
         username: player.username,
+        team: player.team,
         ...player.progress,
         finished: Boolean(player.finishedAt)
       })
