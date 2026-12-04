@@ -164,6 +164,7 @@ export function attachMatchmaking(io, pool) {
       const active = members.filter(player => !player.disconnected)
       return {
         id, players: members,
+        score: active.reduce((sum, player) => sum + player.progress.typedLength - player.progress.errors, 0),
         wpm: active.reduce((sum, player) => sum + player.progress.wpm, 0),
         accuracy: active.length ? active.reduce((sum, player) => sum + player.progress.accuracy, 0) / active.length : 0,
         errors: members.reduce((sum, player) => sum + player.progress.errors, 0),
@@ -176,20 +177,20 @@ export function attachMatchmaking(io, pool) {
     if (room.mode === 'team') {
       const originalTeams = [...teams]
       const ratingByTeam = new Map(originalTeams.map(team => [team.id, team.players.reduce((sum, player) => sum + player.rating, 0) / Math.max(1, team.players.length)]))
-      teams.sort((a, b) => Number(a.forfeited) - Number(b.forfeited) || b.wpm - a.wpm || b.accuracy - a.accuracy || a.id.localeCompare(b.id))
+      teams.sort((a, b) => Number(a.forfeited) - Number(b.forfeited) || b.score - a.score || b.wpm - a.wpm || b.accuracy - a.accuracy || a.id.localeCompare(b.id))
       const expectedA = 1 / (1 + Math.pow(10, (ratingByTeam.get('B') - ratingByTeam.get('A')) / 400))
       const teamA = teams.find(team => team.id === 'A')
       const teamB = teams.find(team => team.id === 'B')
-      const tied = !teamA.forfeited && !teamB.forfeited && teamA.wpm === teamB.wpm && teamA.accuracy === teamB.accuracy
+      const bothForfeit = teamA.forfeited && teamB.forfeited
+      const tied = !teamA.forfeited && !teamB.forfeited && teamA.score === teamB.score && teamA.wpm === teamB.wpm && teamA.accuracy === teamB.accuracy
       for (const team of teams) {
         const won = team === teams[0] && !tied
-        const lost = team !== teams[0] && !tied
         const actual = team.forfeited ? 0 : tied ? 0.5 : won ? 1 : 0
         const expected = team.id === 'A' ? expectedA : 1 - expectedA
-        const delta = room.ranked ? Math.round(32 * (actual - expected)) : 0
+        const delta = room.ranked && !bothForfeit ? Math.round(32 * (actual - expected)) : 0
         for (const player of team.players) ratingDeltas.set(player.playerId, delta)
       }
-      standings = teams.flatMap((team, index) => team.players.map(player => ({ player, placement: tied ? 1 : index + 1, team })))
+      standings = teams.flatMap((team, index) => team.players.map(player => ({ player, placement: tied || bothForfeit ? 1 : index + 1, team })))
     } else {
       const ordered = players.sort((a, b) => {
         if (a.disconnected !== b.disconnected) return a.disconnected ? 1 : -1
@@ -257,7 +258,7 @@ export function attachMatchmaking(io, pool) {
       ratingDelta: ratingDeltas.get(row.player.playerId) || 0,
       disconnected: row.player.disconnected
     }))
-    ioRef.to(room.id).emit('match:ended', { matchId: room.id, mode: room.mode, teams: teams.map(team => ({ team: team.id, wpm: team.wpm, accuracy: Math.round(team.accuracy * 100) / 100, errors: team.errors, forfeited: team.forfeited })), results: result })
+    ioRef.to(room.id).emit('match:ended', { matchId: room.id, mode: room.mode, teams: teams.map(team => ({ team: team.id, score: team.score, wpm: team.wpm, accuracy: Math.round(team.accuracy * 100) / 100, errors: team.errors, forfeited: team.forfeited })), results: result })
     rooms.delete(room.id)
     for (const player of room.players.values()) reservedPlayers.delete(player.playerId)
   }
