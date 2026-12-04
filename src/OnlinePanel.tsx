@@ -4,7 +4,7 @@ import { io, Socket } from 'socket.io-client'
 const SERVER_URL = (import.meta as any).env?.VITE_SERVER_URL || 'http://localhost:3001'
 
 type Player = { id: string; username: string; email: string; rating?: number }
-type MatchResult = { username: string; wpm: number; accuracy: number; placement: number; team?: string | null; teamWpm?: number; teamAccuracy?: number; rating?: number; ratingDelta?: number; disconnected?: boolean }
+type MatchResult = { username: string; score?: number; wpm: number; accuracy: number; placement: number; team?: string | null; teamWpm?: number; teamAccuracy?: number; rating?: number; ratingDelta?: number; disconnected?: boolean }
 type TeamResult = { team: string; placement: number; tied: boolean; noContest: boolean; score: number; wpm: number; accuracy: number; errors: number; forfeited: boolean }
 
 export default function OnlinePanel() {
@@ -193,7 +193,7 @@ export default function OnlinePanel() {
       <div className="online-match-stats"><span>Your speed: {wpm} WPM</span><span>{accuracy}% accuracy</span><span>{Math.round(typed.length / match.prompt.length * 100)}% complete</span></div>
       {Object.entries(opponents).map(([name, data]: [string, any]) => <div className="online-opponent" key={name}><b>{name}{match.mode === 'team' ? ' · TEAM ' + data.team : ''}</b><span>{data.left ? 'Disconnected · forfeited' : data.wpm + ' WPM · ' + data.progress + '%'}</span></div>)}
       {status === 'finished' && match.mode === 'team' && teamResults.map(team => <div className="online-opponent online-team-result" key={team.team}><b>{team.noContest ? 'NO CONTEST' : team.tied ? 'TIE' : team.placement === 1 ? 'WINNER' : 'RUNNER-UP'} · TEAM {team.team}{team.forfeited ? ' · FORFEIT' : ''}</b><span>{team.score} team points · {team.wpm} combined WPM · {team.accuracy}% accuracy · {team.errors} errors</span></div>)}
-      {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>{match.mode === 'team' ? 'Team ' + result.team + ' · ' : '#' + result.placement + ' '}{result.username}</b><span>{result.wpm} individual WPM · {result.accuracy}% accuracy{result.ratingDelta !== undefined && match.ranked ? ' · ' + (result.ratingDelta >= 0 ? '+' : '') + result.ratingDelta + ' rating' : ''}</span></div>)}
+      {status === 'finished' && results.map(result => <div className="online-opponent" key={result.username}><b>{match.mode === 'team' ? 'Team ' + result.team + ' · ' : '#' + result.placement + ' '}{result.username}</b><span>{result.score ?? 0} individual points · {result.wpm} WPM · {result.accuracy}% accuracy{result.ratingDelta !== undefined && match.ranked ? ' · ' + (result.ratingDelta >= 0 ? '+' : '') + result.ratingDelta + ' rating' : ''}</span></div>)}
     </div>}
 
     <div className="online-leaderboard">
