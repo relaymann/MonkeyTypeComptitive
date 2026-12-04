@@ -10,7 +10,7 @@ const queues = { race: { ranked: [], casual: [] }, duel: { ranked: [], casual: [
 const rooms = new Map()
 const queueTimers = new Map()
 const reservedPlayers = new Set()
-const MAX_MATCH_MS = 90_000
+const MAX_MATCH_MS = 180_000
 
 function passage() {
   const base = passages[Math.floor(Math.random() * passages.length)]
