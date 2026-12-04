@@ -34,6 +34,7 @@ export default function App() {
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [light,setLight]=useState(false)
   const [onlineOpen,setOnlineOpen]=useState(false)
+  const [restartArmed,setRestartArmed]=useState(false)
   const inputRef=useRef<HTMLTextAreaElement>(null)
   const startedAt=useRef<number|null>(null)
   const samples=useRef<number[]>([])
@@ -60,12 +61,15 @@ export default function App() {
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.key==='Escape'){e.preventDefault();setCommandOpen(v=>!v);return}
-      if(e.key==='Tab'&&!commandOpen){e.preventDefault();if(finished)reset(true);else reset(false);return}
+      if(e.key==='Tab'&&!commandOpen){e.preventDefault();setRestartArmed(true);return}
+      if(e.key==='Enter'&&restartArmed&&!commandOpen){e.preventDefault();setRestartArmed(false);reset(true);return}
       if(e.key==='Enter'&&commandOpen){e.preventDefault();setCommandOpen(false);return}
       if(e.key==='Enter'&&finished){e.preventDefault();reset(true)}
     }
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)
-  },[commandOpen,finished,reset])
+  },[commandOpen,finished,reset,restartArmed])
+
+  useEffect(()=>{const caret=document.querySelector('.typing-text .caret');caret?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})},[typed])
 
   function onType(value:string){
     if(finished)return
@@ -112,7 +116,7 @@ export default function App() {
           <textarea ref={inputRef} value={typed} onChange={e=>onType(e.target.value)} spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" aria-label="Typing test input" />
           {!started&&<div className="start-hint">click here or start typing</div>}
         </div>:<div className="results"><small>test completed</small><div className="result-grid"><div><strong>{wpm}</strong><span>wpm</span></div><div><strong>{raw}</strong><span>raw</span></div><div><strong>{accuracy}%</strong><span>accuracy</span></div><div><strong>{correct}/{errors}</strong><span>characters</span></div></div><button onClick={()=>reset(true)}>next test <span>↵</span></button></div>}
-        <div className="test-actions"><button onClick={()=>reset(false)}><RotateCcw/> restart</button><span><kbd>tab</kbd> + <kbd>enter</kbd> - restart test</span><span><kbd>esc</kbd> - command line</span></div>
+        <div className="test-actions"><button onClick={()=>reset(false)}><RotateCcw/> restart</button><span><kbd>tab</kbd> then <kbd>enter</kbd> - restart</span><span><kbd>esc</kbd> - command line</span></div>
       </section>
       <div className="test-bottom"><span>language: english</span><span>monkeytypecompetitive · ranked typing</span></div>
     </main>}
