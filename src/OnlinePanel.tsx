@@ -168,7 +168,7 @@ export default function OnlinePanel() {
 
   return <section className="online-panel">
     <div className="online-heading">
-      <div><small>ONLINE COMPETITION</small><h2>Play against real people.</h2><p>Accounts and matchmaking connect to the Node.js server.</p></div>
+      <div><small>ONLINE COMPETITION</small><h2>Play against real people.</h2><p>Play instantly as a guest, or sign in to save ranked progress.</p></div>
       <span className={'connection-state ' + status}>{status}</span>
     </div>
 
