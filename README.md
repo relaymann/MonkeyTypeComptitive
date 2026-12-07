@@ -78,7 +78,13 @@ See [server/README.md](server/README.md) for the Socket.IO event protocol and de
 ## Deployment architecture
 
 - Frontend: Vercel
-- Persistent API and WebSocket server: a Node.js host that supports long-running processes
-- Database: managed PostgreSQL
+- Persistent API and WebSocket server: Render
+- Database: Supabase PostgreSQL
 
-Do not deploy the Socket.IO server as a short-lived serverless function.
+Set these production environment variables before testing online features:
+
+- Vercel: `VITE_SERVER_URL` = the Render service base URL, such as `https://your-service.onrender.com` (no `/api` path).
+- Render: `CLIENT_ORIGIN` = the exact Vercel production origin, such as `https://your-project.vercel.app` (no path; add additional preview/custom origins as comma-separated values if needed).
+- Render: `DATABASE_URL`, `JWT_SECRET`, and `PGSSL=true` for the Supabase Session Pooler connection.
+
+After changing Vercel environment variables, redeploy the frontend because Vite embeds `VITE_` variables at build time. After changing Render variables, restart/redeploy the backend. Check `https://YOUR-RENDER-URL/api/health`; it should return `{"status":"ok","database":"connected"}`. Do not deploy the Socket.IO server as a short-lived serverless function.
