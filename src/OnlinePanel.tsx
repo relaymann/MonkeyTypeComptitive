@@ -118,7 +118,6 @@ export default function OnlinePanel() {
   }
 
   function queue() {
-    if (!player && ranked) { setRanked(false); setAuthError('Ranked matches require an account. Guest matches are casual.'); return }
     if (!socket?.connected) { setStatus('offline'); return }
     setAuthError('')
     setMatch(null)
@@ -127,7 +126,7 @@ export default function OnlinePanel() {
     setTyped('')
     setHasFinishedTyping(false)
     setFinishedTypingAt(0)
-    socket.emit('queue:join', { mode, ranked })
+    socket.emit('queue:join', { mode, ranked: Boolean(player && ranked) })
   }
 
   function leave() {
