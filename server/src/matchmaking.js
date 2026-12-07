@@ -77,19 +77,20 @@ export function attachMatchmaking(io, pool) {
         progress: { typedLength: 0, wpm: 0, accuracy: 100, errors: 0, progress: 0 },
         finishedAt: null,
         disconnected: false,
-        team: null
+        team: null,
+        guest: entry.guest === true
       })
     }
 
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
-      const ratingResult = await client.query(
-        'SELECT id, rating FROM players WHERE id = ANY($1::uuid[])',
-        [entries.map(entry => entry.playerId)]
-      )
+      const registeredIds = entries.filter(entry => !entry.guest).map(entry => entry.playerId)
+      const ratingResult = registeredIds.length
+        ? await client.query('SELECT id, rating FROM players WHERE id = ANY($1::uuid[])', [registeredIds])
+        : { rows: [] }
       const ratings = new Map(ratingResult.rows.map(row => [row.id, Number(row.rating)]))
-      for (const player of room.players.values()) player.rating = ratings.get(player.playerId) ?? 1000
+      for (const player of room.players.values()) player.rating = player.guest ? null : (ratings.get(player.playerId) ?? 1000)
       if (mode === 'team') {
         const tieBreak = new Map([...room.players.values()].map(player => [player.playerId, Math.random()]))
         const balanced = [...room.players.values()].sort((a, b) => b.rating - a.rating || tieBreak.get(a.playerId) - tieBreak.get(b.playerId))
@@ -106,9 +107,10 @@ export function attachMatchmaking(io, pool) {
       room.id = dbMatch.rows[0].id
 
       for (const player of room.players.values()) {
+        if (player.guest) continue
         await client.query(
           'INSERT INTO match_players (match_id, player_id, rating_before, team_id) VALUES ($1, $2, $3, $4)',
-          [room.id, player.playerId, player.rating, player.team]
+          [room.id, player.playerId, player.rating ?? 1000, player.team]
         )
       }
       await client.query('COMMIT')
@@ -268,6 +270,7 @@ export function attachMatchmaking(io, pool) {
       if (matchState.rows[0].status !== 'completed') {
         for (const row of standings) {
         const player = row.player
+        if (player.guest) continue
         const delta = ratingDeltas.get(player.playerId) || 0
         if (room.ranked && delta !== 0) await client.query('UPDATE players SET rating = GREATEST(0, rating + $1) WHERE id = $2', [delta, player.playerId])
         await client.query(
@@ -302,8 +305,8 @@ export function attachMatchmaking(io, pool) {
       team: row.player.team,
       teamWpm: row.team?.wpm,
       teamAccuracy: row.team ? Math.round(row.team.accuracy * 100) / 100 : undefined,
-      rating: Math.max(0, row.player.rating + (ratingDeltas.get(row.player.playerId) || 0)),
-      ratingDelta: ratingDeltas.get(row.player.playerId) || 0,
+      rating: row.player.guest ? null : Math.max(0, row.player.rating + (ratingDeltas.get(row.player.playerId) || 0)),
+      ratingDelta: row.player.guest ? 0 : (ratingDeltas.get(row.player.playerId) || 0),
       disconnected: row.player.disconnected
     }))
     ioRef.to(room.id).emit('match:ended', { matchId: room.id, mode: room.mode, teams: teams.map(team => ({ team: team.id, placement: teamPlacements.get(team.id) || 1, tied: teamTied, noContest: bothTeamsForfeited, score: team.score, wpm: team.wpm, accuracy: Math.round(team.accuracy * 100) / 100, errors: team.errors, forfeited: team.forfeited })), results: result })
@@ -325,6 +328,7 @@ export function attachMatchmaking(io, pool) {
 
   io.on('connection', socket => {
     const identity = socket.data.player
+    socket.emit('session:ready', { guest: identity.guest === true, username: identity.username })
 
     socket.on('queue:join', async payload => {
       const mode = payload?.mode
@@ -340,12 +344,16 @@ export function attachMatchmaking(io, pool) {
         return
       }
       const ranked = payload?.ranked === true
+      if (identity.guest && ranked) {
+        socket.emit('queue:error', { error: 'Ranked matches require an account. Choose casual matchmaking.' })
+        return
+      }
       const queue = queues[mode][ranked ? 'ranked' : 'casual']
       if (queue.some(entry => entry.playerId === identity.sub)) {
         socket.emit('queue:error', { error: 'You are already queued.' })
         return
       }
-      queue.push({ socketId: socket.id, playerId: identity.sub, username: identity.username })
+      queue.push({ socketId: socket.id, playerId: identity.sub, username: identity.username, guest: identity.guest === true })
       socket.emit('queue:joined', { mode, ranked, position: queue.length })
       broadcastQueue(mode, ranked)
 
