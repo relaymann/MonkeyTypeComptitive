@@ -24,7 +24,7 @@ function scoreProgress(text, typed, startedAt) {
     if (value[i] === text[i]) correct += 1
   }
   const errors = value.length - correct
-  const elapsedMinutes = Math.max((Date.now() - startedAt) / 60_000, 1 / 60)
+  const elapsedMinutes = Math.max((Date.now() - startedAt) / 60_000, 1 / 600)
   return {
     typedLength: value.length,
     wpm: Math.round((correct / 5) / elapsedMinutes),
@@ -191,7 +191,7 @@ export function attachMatchmaking(io, pool) {
     for (const player of players) {
       if (room.startedAt && !player.disconnected) {
         const stopAt = player.finishedAt || endedAt
-        const elapsedMinutes = Math.max((stopAt - room.startedAt) / 60_000, 1 / 60)
+        const elapsedMinutes = Math.max((stopAt - room.startedAt) / 60_000, 1 / 600)
         const correctCharacters = Math.max(0, player.progress.typedLength - player.progress.errors)
         player.progress.wpm = Math.round((correctCharacters / 5) / elapsedMinutes)
       }
@@ -420,7 +420,7 @@ export function attachMatchmaking(io, pool) {
           if (!player.finishedAt) {
             const disconnectedAt = Date.now()
             if (room.startedAt) {
-              const elapsedMinutes = Math.max((disconnectedAt - room.startedAt) / 60_000, 1 / 60)
+              const elapsedMinutes = Math.max((disconnectedAt - room.startedAt) / 60_000, 1 / 600)
               const correctCharacters = Math.max(0, player.progress.typedLength - player.progress.errors)
               player.progress.wpm = Math.round((correctCharacters / 5) / elapsedMinutes)
             }
