@@ -72,7 +72,7 @@ export default function OnlinePanel() {
       setOpponents({})
       setStatus('matched')
     })
-    connection.on('match:started', (data: any) => { setMatchStartedAt(data.startedAt || Date.now()); setStatus('playing') })
+    connection.on('match:started', (data: any) => { setMatchStartedAt(performance.now() - (Date.now() - (data.startedAt || Date.now()))); setStatus('playing') })
     connection.on('race:player-progress', (data: any) => setOpponents(current => ({ ...current, [data.username]: data })))
     connection.on('race:player-left', (data: any) => setOpponents(current => ({ ...current, [data.username]: { left: true, team: data.team } })))
     connection.on('match:ended', (data: any) => {
@@ -155,7 +155,7 @@ export default function OnlinePanel() {
     socket?.emit('race:progress', { typed: next })
     if (next.length >= match.prompt.length) {
       setHasFinishedTyping(true)
-      setFinishedTypingAt(Date.now())
+      setFinishedTypingAt(performance.now())
     }
   }
 
@@ -172,7 +172,7 @@ export default function OnlinePanel() {
   }
 
   const correct = match ? typed.split('').filter((char, index) => char === match.prompt[index]).length : 0
-  const elapsedMinutes = matchStartedAt ? Math.max(((finishedTypingAt || Date.now()) - matchStartedAt) / 60000, 1 / 60) : 1 / 60
+  const elapsedMinutes = matchStartedAt ? Math.max(((finishedTypingAt || performance.now()) - matchStartedAt) / 60000, 1 / 600)
   const wpm = typed.length ? Math.round((correct / 5) / elapsedMinutes) : 0
   const accuracy = typed.length ? Math.round((correct / typed.length) * 100) : 100
 
