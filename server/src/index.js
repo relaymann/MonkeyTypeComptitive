@@ -21,7 +21,7 @@ const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').sp
 const corsOptions = {
   origin(origin, callback) {
     if (!origin || allowedOrigins.includes(origin.replace(/\\/$/, ''))) return callback(null, true)
-    return callback(new Error(`Origin ${origin} is not allowed. Add the exact Vercel site URL to CLIENT_ORIGIN.`))
+    return callback(new Error('Origin ' + origin + ' is not allowed. Add the exact Vercel site URL to CLIENT_ORIGIN.'))
   },
   credentials: true
 }
