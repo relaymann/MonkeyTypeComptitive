@@ -10,6 +10,7 @@ type TeamResult = { team: string; placement: number; tied: boolean; noContest: b
 export default function OnlinePanel() {
   const [token, setToken] = useState(() => localStorage.getItem('mtc_token') || '')
   const [player, setPlayer] = useState<Player | null>(null)
+  const [guestUsername, setGuestUsername] = useState('')
   const [socket, setSocket] = useState<Socket | null>(null)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [username, setUsername] = useState('')
@@ -31,8 +32,7 @@ export default function OnlinePanel() {
   const [leaderboard, setLeaderboard] = useState<any[]>([])
 
   useEffect(() => {
-    if (!token) return
-    fetch(SERVER_URL + '/api/auth/me', { headers: { Authorization: 'Bearer ' + token } })
+    if (token) fetch(SERVER_URL + '/api/auth/me', { headers: { Authorization: 'Bearer ' + token } })
       .then(response => {
         if (response.status === 401) {
           localStorage.removeItem('mtc_token')
@@ -45,9 +45,10 @@ export default function OnlinePanel() {
       })
       .then(data => { if (data?.player) setPlayer(data.player) })
       .catch(() => setStatus('offline'))
-    const connection = io(SERVER_URL, { auth: { token } })
+    const connection = io(SERVER_URL, { auth: token ? { token } : { guest: true } })
     setSocket(connection)
     connection.on('connect', () => setStatus('connected'))
+    connection.on('session:ready', (data: any) => { if (data?.guest) { setGuestUsername(data.username); setRanked(false) } })
     connection.on('connect_error', () => setStatus('offline'))
     connection.on('queue:joined', (data: any) => { setQueuePosition(data.position || 0); setStatus('searching') })
     connection.on('queue:update', (data: any) => { if (data.mode === 'team') setQueuePosition(data.position || 0) })
@@ -117,7 +118,7 @@ export default function OnlinePanel() {
   }
 
   function queue() {
-    if (!token) { setAuthError('Sign in or create an account first.'); return }
+    if (!player && ranked) { setRanked(false); setAuthError('Ranked matches require an account. Guest matches are casual.'); return }
     if (!socket?.connected) { setStatus('offline'); return }
     setAuthError('')
     setMatch(null)
@@ -181,10 +182,12 @@ export default function OnlinePanel() {
       <input required type="password" minLength={authMode === 'register' ? 8 : 1} placeholder="Password" value={password} onChange={event => setPassword(event.target.value)} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} />
       <button className="online-primary" type="submit">{authMode === 'login' ? 'Sign in' : 'Create account'}</button>
       {authError && <p className="online-error">{authError}</p>}
+      <p className="online-guest-note">Or skip the account and play casually.</p>
     </form> : <div className="online-account">
       <div><small>SIGNED IN AS</small><strong>{player.username} · {player.rating ?? 1000} rating</strong></div>
       <button onClick={signOut}>Sign out</button>
     </div>}
+    {!player && <div className="online-account"><div><small>PLAYING AS GUEST</small><strong>{guestUsername || 'Guest'} · Casual matches</strong></div></div>}
 
     <div className="online-queue">
       <div className="online-tabs">
@@ -193,8 +196,8 @@ export default function OnlinePanel() {
         <button type="button" className={mode === 'race' ? 'active' : ''} disabled={status === 'searching' || status === 'matched' || status === 'playing'} onClick={() => setMode('race')}>Live race</button>
       </div>
       <p>{mode === 'duel' ? 'Find one opponent for a head-to-head match.' : mode === 'team' ? 'Team up in a 2v2. Four players type independently; both teammates’ WPM are added together.' : 'Race other players in a shared typing lobby.'}</p>
-      <label className="ranked-toggle"><input type="checkbox" checked={ranked} disabled={status === 'searching' || status === 'matched' || status === 'playing'} onChange={event => setRanked(event.target.checked)} /> Ranked matchmaking <span>{ranked ? 'Rating changes apply' : 'Casual · no rating changes'}</span></label>
-      {status === 'searching' ? <><p className="online-queue-wait">{mode === 'team' ? 'Waiting for 4 players · ' + queuePosition + '/4 found' : 'Searching for opponents…'}</p><button className="online-primary" onClick={leave}>Leave matchmaking queue</button></> : <button className="online-primary" onClick={queue} disabled={!player || status === 'offline' || status === 'playing' || status === 'matched'}>{status === 'playing' || status === 'matched' ? 'Match in progress' : 'Find a match'}</button>}
+      <label className="ranked-toggle"><input type="checkbox" checked={Boolean(player && ranked)} disabled={!player || status === 'searching' || status === 'matched' || status === 'playing'} onChange={event => setRanked(event.target.checked)} /> Ranked matchmaking <span>{!player ? 'Sign in required · guests play casually' : ranked ? 'Rating changes apply' : 'Casual · no rating changes'}</span></label>
+      {status === 'searching' ? <><p className="online-queue-wait">{mode === 'team' ? 'Waiting for 4 players · ' + queuePosition + '/4 found' : 'Searching for opponents…'}</p><button className="online-primary" onClick={leave}>Leave matchmaking queue</button></> : <button className="online-primary" onClick={queue} disabled={status === 'offline' || status === 'playing' || status === 'matched'}>{status === 'playing' || status === 'matched' ? 'Match in progress' : 'Find a match'}</button>}
     </div>
 
     {match && <div className="online-match">
