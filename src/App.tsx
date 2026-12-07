@@ -116,7 +116,7 @@ export default function App() {
       <section className="typing-test">
         <div className="live-stats"><div className="time-left">{mode==='time'?remaining+'s':mode==='words'?typed.trim().split(/\s+/).filter(Boolean).length+'/'+wordCount:'zen'}</div><div className="live-values"><span>{wpm} wpm</span><span>{raw} raw</span><span>{accuracy}% acc</span></div></div>
         {!finished?<div className="typing-wrap" onClick={()=>inputRef.current?.focus()}>
-          <div className="typing-text" aria-hidden="true">{target.split('').map((ch,i)=><span key={i} className={i<typed.length?(typed[i]===ch?'correct':'wrong'):i===typed.length?'caret':''}>{ch===' '?'\u00a0':ch}</span>)}</div>
+          <div className="typing-text" aria-hidden="true">{target.split('').map((ch,i)=><span key={i} className={i<typed.length?(typed[i]===ch?'correct':'wrong'):i===typed.length?'caret':''}>{ch}</span>)}</div>
           <textarea ref={inputRef} value={typed} onChange={e=>onType(e.target.value)} spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" onPaste={e=>e.preventDefault()} aria-label="Typing test input" />
           {!started&&<div className="start-hint">click here or start typing</div>}
         </div>:<div className="results"><small>test completed</small><div className="result-grid"><div><strong>{wpm}</strong><span>wpm</span></div><div><strong>{raw}</strong><span>raw</span></div><div><strong>{accuracy}%</strong><span>accuracy</span></div><div><strong>{correct}/{errors}</strong><span>characters</span></div></div><button onClick={()=>reset(true)}>next test <span>↵</span></button></div>}
