@@ -99,7 +99,7 @@ export default function OnlinePanel() {
     event.preventDefault()
     setAuthError('')
     const route = authMode === 'register' ? '/api/auth/register' : '/api/auth/login'
-    const body = authMode === 'register' ? { username, email, password } : { email, password }
+    const body = authMode === 'register' ? { username, email, password } : { username, password }
     try {
       const response = await fetch(SERVER_URL + route, {
         method: 'POST',
@@ -178,9 +178,9 @@ export default function OnlinePanel() {
         <button type="button" className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setAuthError('') }}>Sign in</button>
         <button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setAuthError('') }}>Create account</button>
       </div>
-      {authMode === 'register' && <input required minLength={3} maxLength={20} placeholder="Username (3–20 letters, numbers or _)" value={username} onChange={event => setUsername(event.target.value)} />}
-      <input required type="email" placeholder="Email" value={email} onChange={event => setEmail(event.target.value)} />
-      <input required type="password" minLength={authMode === 'register' ? 8 : 1} placeholder="Password" value={password} onChange={event => setPassword(event.target.value)} />
+      <input required minLength={3} maxLength={20} placeholder="Username" value={username} onChange={event => setUsername(event.target.value)} autoComplete="username" />
+      {authMode === 'register' && <input required type="email" placeholder="Email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" />}
+      <input required type="password" minLength={authMode === 'register' ? 8 : 1} placeholder="Password" value={password} onChange={event => setPassword(event.target.value)} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} />
       <button className="online-primary" type="submit">{authMode === 'login' ? 'Sign in' : 'Create account'}</button>
       {authError && <p className="online-error">{authError}</p>}
     </form> : <div className="online-account">
