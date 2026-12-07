@@ -17,9 +17,16 @@ for (const key of required) {
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'true' ? { rejectUnauthorized: false } : undefined })
 const app = express()
 const server = http.createServer(app)
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(value => value.trim())
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(value => value.trim().replace(/\\/$/, '')).filter(Boolean)
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin.replace(/\\/$/, ''))) return callback(null, true)
+    return callback(new Error(`Origin ${origin} is not allowed. Add the exact Vercel site URL to CLIENT_ORIGIN.`))
+  },
+  credentials: true
+}
 
-app.use(cors({ origin: allowedOrigins, credentials: true }))
+app.use(cors(corsOptions))
 app.use(express.json({ limit: '20kb' }))
 app.get('/api/health', async (_req, res) => {
   try {
@@ -74,7 +81,7 @@ app.use((error, _req, res, _next) => {
 })
 
 const io = new Server(server, {
-  cors: { origin: allowedOrigins, credentials: true },
+  cors: corsOptions,
   transports: ['websocket', 'polling']
 })
 
