@@ -3,7 +3,7 @@ import { io, Socket } from 'socket.io-client'
 
 const SERVER_URL = (import.meta as any).env?.VITE_SERVER_URL || 'http://localhost:3001'
 
-type Player = { id: string; username: string; email: string; rating?: number }
+type Player = { id: string; username: string; rating?: number }
 type MatchResult = { username: string; score?: number; wpm: number; accuracy: number; placement: number; team?: string | null; teamWpm?: number; teamAccuracy?: number; rating?: number; ratingDelta?: number; disconnected?: boolean }
 type TeamResult = { team: string; placement: number; tied: boolean; noContest: boolean; score: number; wpm: number; accuracy: number; errors: number; forfeited: boolean }
 
@@ -13,7 +13,6 @@ export default function OnlinePanel() {
   const [socket, setSocket] = useState<Socket | null>(null)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [username, setUsername] = useState('')
-  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
   const [mode, setMode] = useState<'race' | 'duel' | 'team'>('duel')
@@ -99,7 +98,7 @@ export default function OnlinePanel() {
     event.preventDefault()
     setAuthError('')
     const route = authMode === 'register' ? '/api/auth/register' : '/api/auth/login'
-    const body = authMode === 'register' ? { username, email, password } : { username, password }
+    const body = { username, password }
     try {
       const response = await fetch(SERVER_URL + route, {
         method: 'POST',
@@ -179,7 +178,6 @@ export default function OnlinePanel() {
         <button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setAuthError('') }}>Create account</button>
       </div>
       <input required minLength={3} maxLength={20} placeholder="Username" value={username} onChange={event => setUsername(event.target.value)} autoComplete="username" />
-      {authMode === 'register' && <input required type="email" placeholder="Email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" />}
       <input required type="password" minLength={authMode === 'register' ? 8 : 1} placeholder="Password" value={password} onChange={event => setPassword(event.target.value)} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} />
       <button className="online-primary" type="submit">{authMode === 'login' ? 'Sign in' : 'Create account'}</button>
       {authError && <p className="online-error">{authError}</p>}
