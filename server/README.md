@@ -20,15 +20,15 @@ The API listens on port 3001 by default. Health check: `GET /api/health`.
 
 ## HTTP API
 
-- `POST /api/auth/register` — JSON: `{ "username", "email", "password" }`
-- `POST /api/auth/login` — JSON: `{ "email", "password" }`
+- `POST /api/auth/register` — JSON: `{ "username", "password" }`
+- `POST /api/auth/login` — JSON: `{ "username", "password" }`
 - `GET /api/leaderboard` — completed match statistics
 
-Successful authentication returns a bearer token and public player profile. Passwords are bcrypt-hashed; raw passwords are never stored.
+Successful authentication returns a bearer token and public player profile. Registration and sign-in use username and password only. Passwords are bcrypt-hashed; raw passwords are never stored.
 
 ## Socket.IO protocol
 
-Connect to the server with Socket.IO and pass the JWT as `auth: { token }`.
+Connect to the server with Socket.IO and pass the JWT as `auth: { token }` for accounts, or `auth: { guest: true }` for a temporary guest session.
 
 Client to server:
 - `queue:join` with `{ "mode": "race" | "duel" | "team", "ranked": true | false }`
