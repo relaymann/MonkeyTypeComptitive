@@ -63,6 +63,10 @@ export default function App() {
       if(e.key!=='Enter'&&e.key!=='Tab')setRestartArmed(false)
       if(e.key==='Escape'){e.preventDefault();setCommandOpen(v=>!v);return}
       const editing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT','SELECT','BUTTON','A'].includes(e.target.tagName))
+      if(!commandOpen&&!editing&&!finished&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        if(e.key==='Backspace'){e.preventDefault();onType(typed.slice(0,-1));inputRef.current?.focus();return}
+        if(e.key.length===1){e.preventDefault();onType(typed+e.key);inputRef.current?.focus();return}
+      }
       if(e.key==='Tab'&&!commandOpen&&!editing){e.preventDefault();setRestartArmed(true);return}
       if(e.key==='Enter'&&restartArmed&&!commandOpen&&!editing){e.preventDefault();setRestartArmed(false);reset(true);return}
       if(e.key==='Enter'&&commandOpen){e.preventDefault();setCommandOpen(false);return}
@@ -70,7 +74,9 @@ export default function App() {
       if(e.key==='Enter'&&finished){e.preventDefault();reset(true)}
     }
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)
-  },[commandOpen,finished,reset,restartArmed])
+  },[commandOpen,finished,reset,restartArmed,typed])
+
+  useEffect(()=>{if(!onlineOpen&&!commandOpen&&!settingsOpen)requestAnimationFrame(()=>inputRef.current?.focus())},[onlineOpen,commandOpen,settingsOpen])
 
   useEffect(()=>{const caret=document.querySelector('.typing-text .caret');caret?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})},[typed])
 
