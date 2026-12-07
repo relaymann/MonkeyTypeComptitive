@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { io, Socket } from 'socket.io-client'
 
-const SERVER_URL = (import.meta as any).env?.VITE_SERVER_URL || 'http://localhost:3001'
+const configuredServerUrl = (import.meta as any).env?.VITE_SERVER_URL?.trim().replace(/\/+$/, '')
+const SERVER_URL = configuredServerUrl || ((import.meta as any).env?.DEV ? 'http://localhost:3001' : '')
 
 type Player = { id: string; username: string; rating?: number }
 type MatchResult = { username: string; score?: number; wpm: number; accuracy: number; placement: number; team?: string | null; teamWpm?: number; teamAccuracy?: number; rating?: number; ratingDelta?: number; disconnected?: boolean }
@@ -32,6 +33,11 @@ export default function OnlinePanel() {
   const [leaderboard, setLeaderboard] = useState<any[]>([])
 
   useEffect(() => {
+    if (!SERVER_URL) {
+      setStatus('offline')
+      setAuthError('Online server URL is not configured. Set VITE_SERVER_URL in Vercel to your Render service URL, then redeploy.')
+      return
+    }
     if (token) fetch(SERVER_URL + '/api/auth/me', { headers: { Authorization: 'Bearer ' + token } })
       .then(response => {
         if (response.status === 401) {
@@ -101,6 +107,7 @@ export default function OnlinePanel() {
     const route = authMode === 'register' ? '/api/auth/register' : '/api/auth/login'
     const body = { username, password }
     try {
+      if (!SERVER_URL) throw new Error('Online server URL is not configured. Set VITE_SERVER_URL in Vercel to your Render service URL, then redeploy.')
       const response = await fetch(SERVER_URL + route, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -113,7 +120,10 @@ export default function OnlinePanel() {
       setToken(data.token)
       setPassword('')
     } catch (error: any) {
-      setAuthError(error.message || 'Could not reach the server.')
+      const message = error instanceof TypeError
+        ? `Could not reach the online server at ${SERVER_URL}. Check that VITE_SERVER_URL points to your live Render service and that Render allows this Vercel site in CLIENT_ORIGIN.`
+        : error.message || 'Could not reach the server.'
+      setAuthError(message)
     }
   }
 
