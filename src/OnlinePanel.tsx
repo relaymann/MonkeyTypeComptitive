@@ -172,7 +172,7 @@ export default function OnlinePanel() {
   }
 
   const correct = match ? typed.split('').filter((char, index) => char === match.prompt[index]).length : 0
-  const elapsedMinutes = matchStartedAt ? Math.max(((finishedTypingAt || performance.now()) - matchStartedAt) / 60000, 1 / 600)
+  const elapsedMinutes = Math.max(((finishedTypingAt || performance.now()) - matchStartedAt) / 60000, 1 / 600)
   const wpm = typed.length ? Math.round((correct / 5) / elapsedMinutes) : 0
   const accuracy = typed.length ? Math.round((correct / typed.length) * 100) : 100
 
