@@ -38,25 +38,25 @@ export default function App() {
   const [,setClockTick]=useState(0)
   const inputRef=useRef<HTMLTextAreaElement>(null)
   const startedAt=useRef<number|null>(null)
-  const samples=useRef<number[]>([])
+  const finishedAt=useRef<number|null>(null)
 
   const target=useMemo(()=>mode==='quote'?quotes[quoteIndex]:prompt,[mode,prompt,quoteIndex])
   const correct=typed.split('').filter((ch,i)=>ch===target[i]).length
   const errors=typed.length-correct
-  const elapsed=startedAt.current ? Math.max((Date.now()-startedAt.current)/1000,0.1) : 0
+  const elapsed=startedAt.current ? Math.max(((finishedAt.current ?? performance.now())-startedAt.current)/1000,0.1) : 0
   const wpm=elapsed>0?Math.round((correct/5)/(elapsed/60)):0
   const raw=elapsed>0?Math.round((typed.length/5)/(elapsed/60)):0
   const accuracy=typed.length?Math.round(correct/typed.length*100):100
   const complete=finished || (mode==='words' && typed.length>=target.length)
 
   const reset=useCallback((next=true)=>{
-    setTyped('');setStarted(false);setFinished(false);startedAt.current=null;samples.current=[]
+    setTyped('');setStarted(false);setFinished(false);startedAt.current=null;finishedAt.current=null
     setRemaining(duration)
     if(next){if(mode==='quote')setQuoteIndex(v=>(v+1)%quotes.length);else setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,numbers))}
     requestAnimationFrame(()=>inputRef.current?.focus())
   },[duration,mode,wordCount,punctuation,numbers])
 
-  useEffect(()=>{if(!started||finished)return;const id=window.setInterval(()=>{setClockTick(value=>value+1);if(mode==='time'){const left=Math.max(0,duration-Math.floor((Date.now()-(startedAt.current||Date.now()))/1000));setRemaining(left);if(left===0)setFinished(true)}},100);return()=>window.clearInterval(id)},[started,finished,duration,mode])
+  useEffect(()=>{if(!started||finished)return;const id=window.setInterval(()=>{setClockTick(value=>value+1);if(mode==='time'){const elapsedMs=startedAt.current===null?0:performance.now()-startedAt.current;const left=Math.max(0,duration-Math.floor(elapsedMs/1000));setRemaining(left);if(left===0){finishedAt.current=startedAt.current===null?performance.now():startedAt.current+duration*1000;setFinished(true)}}},100);return()=>window.clearInterval(id)},[started,finished,duration,mode])
 
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -76,14 +76,14 @@ export default function App() {
 
   function onType(value:string){
     if(finished)return
-    if(!started&&value.length){startedAt.current=Date.now();setStarted(true)}
+    if(!started&&value.length){startedAt.current=performance.now();setStarted(true)}
     const next=value.slice(0,target.length)
     setTyped(next)
-    if((mode==='words'||mode==='quote')&&next.length>=target.length)setFinished(true)
+    if((mode==='words'||mode==='quote')&&next.length>=target.length){finishedAt.current=performance.now();setFinished(true)}
     else if((mode==='time'||mode==='zen')&&next.length>target.length-120)setPrompt(current=>current+' '+makeWords(100,punctuation,numbers))
   }
 
-  function setTestMode(next:TestMode){setMode(next);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration);setPrompt(makeWords(next==='words'?wordCount:120,punctuation,numbers));if(next==='quote')setQuoteIndex(v=>(v+1)%quotes.length)}
+  function setTestMode(next:TestMode){setMode(next);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;finishedAt.current=null;setRemaining(duration);setPrompt(makeWords(next==='words'?wordCount:120,punctuation,numbers));if(next==='quote')setQuoteIndex(v=>(v+1)%quotes.length)}
   const chooseDuration=(v:Duration)=>{setDuration(v);setRemaining(v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null}
   const chooseWords=(v:WordCount)=>{setWordCount(v);setPrompt(makeWords(v,punctuation,numbers));setTyped('');setStarted(false);setFinished(false);startedAt.current=null}
 
@@ -125,7 +125,7 @@ export default function App() {
       <div className="test-bottom"><span>language: english</span><span>monkeytypecompetitive · ranked typing</span></div>
     </main>}
     {settingsOpen&&<div className="settings-popover"><button className="close" onClick={()=>setSettingsOpen(false)}>×</button><h2>settings</h2><p>test settings</p><label>test mode <select value={mode} onChange={e=>setTestMode(e.target.value as TestMode)}><option value="time">time</option><option value="words">words</option><option value="quote">quote</option><option value="zen">zen</option></select></label><label>theme <button onClick={()=>setLight(v=>!v)}>{light?'light':'dark'}</button></label><label>punctuation <input type="checkbox" checked={punctuation} onChange={e=>{setPunctuation(e.target.checked);setPrompt(makeWords(mode==='words'?wordCount:120,e.target.checked,numbers));setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration)}}/></label><label>numbers <input type="checkbox" checked={numbers} onChange={e=>{setNumbers(e.target.checked);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,e.target.checked));setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration)}}/></label></div>}
-    {commandOpen&&<div className="command-backdrop" onClick={()=>setCommandOpen(false)}><div className="command" onClick={e=>e.stopPropagation()}><div className="command-search">⌕ <input autoFocus placeholder="type a command..." onKeyDown={e=>{if(e.key==='Escape')setCommandOpen(false)}}/></div>{[['restart test',()=>reset(false)],['next test',()=>reset(true)],['toggle punctuation',()=>{setPunctuation(v=>!v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration);setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers))}],['toggle numbers',()=>{setNumbers(v=>!v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,!numbers))}],['open settings',()=>setSettingsOpen(true)],['open race',()=>setOnlineOpen(true)]].map(([label,fn])=><button key={label as string} onClick={()=>{(fn as ()=>void)();setCommandOpen(false)}}>{label as string}</button>)}</div></div>}
+    {commandOpen&&<div className="command-backdrop" onClick={()=>setCommandOpen(false)}><div className="command" onClick={e=>e.stopPropagation()}><div className="command-search">⌕ <input autoFocus placeholder="type a command..." onKeyDown={e=>{if(e.key==='Escape')setCommandOpen(false)}}/></div>{[['restart test',()=>reset(false)],['next test',()=>reset(true)],['toggle punctuation',()=>{setPunctuation(v=>!v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;finishedAt.current=null;setRemaining(duration);setPrompt(makeWords(mode==='words'?wordCount:120,!punctuation,numbers))}],['toggle numbers',()=>{setNumbers(v=>!v);setTyped('');setStarted(false);setFinished(false);startedAt.current=null;setRemaining(duration);setPrompt(makeWords(mode==='words'?wordCount:120,punctuation,!numbers))}],['open settings',()=>setSettingsOpen(true)],['open race',()=>setOnlineOpen(true)]].map(([label,fn])=><button key={label as string} onClick={()=>{(fn as ()=>void)();setCommandOpen(false)}}>{label as string}</button>)}</div></div>}
     <footer className="footer"><span>monkeytypecompetitive</span><span>test · race · compete</span><span>built for typists</span></footer>
   </div>
 }
