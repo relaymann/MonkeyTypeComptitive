@@ -4,7 +4,6 @@ import { z } from 'zod'
 
 const registerSchema = z.object({
   username: z.string().trim().min(3).max(20).regex(/^[a-zA-Z0-9_]+$/),
-  email: z.string().trim().email().max(255),
   password: z.string().min(8).max(72)
 })
 
@@ -27,16 +26,16 @@ export function registerAuthRoutes(app, pool) {
       const parsed = registerSchema.safeParse(req.body)
       if (!parsed.success) return res.status(400).json({ error: 'Invalid registration details.' })
 
-      const { username, email, password } = parsed.data
+      const { username, password } = parsed.data
       const passwordHash = await bcrypt.hash(password, 12)
       const result = await pool.query(
-        'INSERT INTO players (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username, email, rating',
-        [username, email.toLowerCase(), passwordHash]
+        'INSERT INTO players (username, password_hash) VALUES ($1, $2) RETURNING id, username, rating',
+        [username, passwordHash]
       )
       const player = result.rows[0]
       return res.status(201).json({ token: tokenFor(player), player })
     } catch (error) {
-      if (error.code === '23505') return res.status(409).json({ error: 'That username or email is already registered.' })
+      if (error.code === '23505') return res.status(409).json({ error: 'That username is already registered.' })
       next(error)
     }
   })
@@ -55,7 +54,7 @@ export function registerAuthRoutes(app, pool) {
         return res.status(401).json({ error: 'Invalid username or password.' })
       }
 
-      const publicPlayer = { id: player.id, username: player.username, email: player.email, rating: Number(player.rating) }
+      const publicPlayer = { id: player.id, username: player.username, rating: Number(player.rating) }
       return res.json({ token: tokenFor(publicPlayer), player: publicPlayer })
     } catch (error) {
       next(error)
