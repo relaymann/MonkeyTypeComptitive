@@ -17,10 +17,10 @@ for (const key of required) {
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'true' ? { rejectUnauthorized: false } : undefined })
 const app = express()
 const server = http.createServer(app)
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(value => value.trim().replace(/\\/$/, '')).filter(Boolean)
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(value => value.trim().replace(/\/+$/, '')).filter(Boolean)
 const corsOptions = {
   origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin.replace(/\\/$/, ''))) return callback(null, true)
+    if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) return callback(null, true)
     return callback(new Error('Origin ' + origin + ' is not allowed. Add the exact Vercel site URL to CLIENT_ORIGIN.'))
   },
   credentials: true
