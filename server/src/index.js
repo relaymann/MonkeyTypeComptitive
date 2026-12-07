@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import http from 'node:http'
+import { randomUUID } from 'node:crypto'
 import express from 'express'
 import cors from 'cors'
 import pg from 'pg'
@@ -80,9 +81,17 @@ const io = new Server(server, {
 io.use((socket, next) => {
   try {
     const token = socket.handshake.auth?.token
-    if (!token) return next(new Error('Authentication required.'))
-    socket.data.player = verifyToken(token)
-    next()
+    if (token) {
+      socket.data.player = verifyToken(token)
+      socket.data.player.guest = false
+      return next()
+    }
+    if (socket.handshake.auth?.guest === true) {
+      const id = randomUUID()
+      socket.data.player = { sub: id, username: `Guest-${id.slice(0, 6)}`, guest: true }
+      return next()
+    }
+    return next(new Error('Authentication required.'))
   } catch {
     next(new Error('Invalid or expired authentication token.'))
   }
