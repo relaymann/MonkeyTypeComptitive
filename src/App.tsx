@@ -44,8 +44,8 @@ export default function App() {
   const correct=typed.split('').filter((ch,i)=>ch===target[i]).length
   const errors=typed.length-correct
   const elapsed=startedAt.current ? Math.max(((finishedAt.current ?? performance.now())-startedAt.current)/1000,0.1) : 0
-  const wpm=elapsed>0?Math.round((correct/5)/(elapsed/60)):0
-  const raw=elapsed>0?Math.round((typed.length/5)/(elapsed/60)):0
+  const wpm=elapsed>0?Math.round(((correct/5)/(elapsed/60))*10)/10:0
+  const raw=elapsed>0?Math.round(((typed.length/5)/(elapsed/60))*10)/10:0
   const accuracy=typed.length?Math.round(correct/typed.length*100):100
   const complete=finished || (mode==='words' && typed.length>=target.length)
 
